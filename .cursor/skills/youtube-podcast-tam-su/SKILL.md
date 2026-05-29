@@ -19,7 +19,7 @@ description: >-
 - **Đồng bộ chính xác**: **forced alignment** (stable-ts / Whisper) map `scenes[].text` → `start_ms` / `end_ms` trên file audio duy nhất.
 - **Xuất video**: ghép ảnh + audio qua `story_render_mp4.py` — **macOS: `--hw-encode`** (`h264_videotoolbox`).
 - **Motion nhẹ**: Ken Burns + **zoom chậm** + **drift** trên ảnh tĩnh — luân phiên giữa các cảnh; mặc định `zoom_slow` ~4.5%.
-- **Phụ đề burn-in**: chữ trắng nhỏ, **nền trong suốt**, font **TikTok Sans** (hoặc tương tự), vị trí giữa khung / hơi thấp hơn giữa — mặc định bật khi render MP4.
+- **Phụ đề burn-in**: chữ trắng, **nền trong suốt**, font **Zen Maru Gothic** cỡ ~54, vị trí giữa khung / hơi thấp hơn giữa — mặc định bật khi render MP4.
 
 ## Khác pipeline kể chuyện cho bé
 
@@ -412,52 +412,38 @@ Tắt motion: `"motion_default": { "type": "none" }`.
 
 Mặc định **bật** khi render. Nguồn: `scenes[].text` (hoặc `scenes[].subtitle` nếu override).
 
-**Quy tắc hiển thị (bắt buộc — `scripts/story_subtitles.py`):**
+**Chế độ mặc định 9:16:** `subtitle_mode: "karaoke_soft"` — cả câu hiện ngay, highlight từ trái sang phải (`\kf`), fade `\fad(120,120)`, không bounce/scale.
 
-1. **Một câu mỗi lần** — `one_sentence_per_cue: true`: tách theo xuống dòng trong `text` và dấu `.` `!` `?` `…`; mỗi câu một cue ASS riêng, chia thời gian theo độ dài trong phần thoại cảnh (`subtitle_cues` trong `timeline.json`).
-2. **Không hiện ký tự thừa** — bỏ `\` lạ; gạch ngang câu (`–`, `—`, ` - `) đổi thành `, ` trên màn hình (giữ nội dung thoại TTS nguyên trong `scenes[].text`).
-3. **Cỡ chữ** — `font_size` **65** trên 1080×1920; text dài **xuống dòng** (`max_chars_per_line` ~26, `max_lines` 4).
+1. **Một câu / cue** — `one_sentence_per_cue: true`.
+2. **Không ký tự thừa** — bỏ `\` lạ; gạch ngang câu → `, ` trên màn hình.
+3. Timing từng từ: `alignment.json` → `words[]` (stable-ts) hoặc chia đều trong cue (proportional).
 
-`podcast_timeline_build.py` ghi `subtitle_cues[]`; `story_render_mp4.py` burn-in ASS + ffmpeg.
+`podcast_forced_align.py` → `podcast_timeline_build.py` (ghi `subtitle_cues` + `words`) → `story_render_mp4.py`.
 
 **Style mặc định (podcast tâm sự)**
 
 | Thuộc tính | Giá trị |
 |------------|---------|
-| Màu chữ | Trắng `#FFFFFF` |
-| Cỡ chữ | `font_size` **65** (1080×1920) |
-| Xuống dòng | `max_chars_per_line` **26**, `max_lines` **4** — tránh tràn ngang |
-| Một lần hiện | **Một câu** (`one_sentence_per_cue`) |
-| Nền sub | **Trong suốt** (ASS `BorderStyle=1`, không hộp đặc) |
-| Viền chữ | Outline mỏng đen (~2px) |
-| Font | **TikTok Sans** — `assets/fonts/TikTokSans-Regular.ttf`; fallback Inter / Noto Sans |
-| Vị trí | `center_lower` — giữa khung, hơi lệch xuống |
-
-**Cấu hình trong `podcast.json`:**
+| Mode | `karaoke_soft` (`static` = sub tĩnh) |
+| Font / cỡ | Zen Maru Gothic **54** |
+| Chưa đọc / đã đọc | Trắng ~75% / kem `#FFF8E7` |
+| Viền | `#333333`, width **1** |
 
 ```json
 "subtitles": {
-  "enabled": true,
-  "font_file": "assets/fonts/TikTokSans-Regular.ttf",
-  "font_name": "TikTok Sans",
-  "font_size": 65,
-  "color": "#FFFFFF",
-  "outline_width": 2,
-  "outline_color": "#000000",
-  "position": "center_lower",
-  "margin_v_ratio": 0.4,
-  "margin_h": 72,
-  "max_chars_per_line": 26,
-  "max_lines": 4,
+  "subtitle_mode": "karaoke_soft",
+  "font_size": 54,
+  "primary_alpha": "40",
+  "highlight_color": "#FFF8E7",
+  "outline_color": "#333333",
+  "fade_in_cs": 120,
+  "fade_out_cs": 120,
+  "min_kf_cs": 10,
   "one_sentence_per_cue": true
 }
 ```
 
-- `position`: `center_lower` hoặc `center`.
-- Tắt sub: `"subtitles": { "enabled": false }`.
-- Cảnh không sub: `text` trống.
-
-Sau khi đổi `subtitles` hoặc `text` cảnh: chạy lại `podcast_timeline_build.py` rồi `story_render_mp4.py`.
+Tắt sub: `"enabled": false`. Sub tĩnh: `"subtitle_mode": "static"`.
 
 ---
 
@@ -479,7 +465,7 @@ Sau khi đổi `subtitles` hoặc `text` cảnh: chạy lại `podcast_timeline_
 4. `alignment.json`: không overlap âm, không gap > 500ms giữa cảnh (trừ khi cố ý).
 5. MP4: 1080×1920, không viền đen sai tỷ lệ.
 6. Motion: chuyển cảnh mượt, không giật; zoom không lộ viền đen.
-7. Sub: **một câu mỗi cue**, font 65, xuống dòng khi dài; không `\` hay gạch ngang lạ; TikTok Sans hoặc fallback.
+7. Sub: karaoke_soft — một câu/cue, `\kf` mượt, Zen Maru 54; không `\` lạ.
 
 ## Xử lý lỗi
 
@@ -507,7 +493,7 @@ Sau khi đổi `subtitles` hoặc `text` cảnh: chạy lại `podcast_timeline_
 | MP4 + motion + sub | `scripts/story_render_mp4.py` |
 | Phụ đề ASS | `scripts/story_subtitles.py` |
 | Motion presets | `scripts/story_motion.py` |
-| Font TikTok Sans | `assets/fonts/README.md` |
+| Font Zen Maru Gothic | `assets/fonts/README.md` |
 | Tỷ lệ / kích thước | `scripts/story_format.py` |
 
 Chi tiết prompt & schema: [reference.md](reference.md)

@@ -1,30 +1,35 @@
 # Fonts for podcast subtitles
 
-Pipeline podcast dùng **TikTok Sans** (hoặc font tương tự) khi burn-in phụ đề.
+Pipeline podcast burn-in dùng **Zen Maru Gothic** (mặc định cỡ **54** trên 1080×1920).
 
-## TikTok Sans (khuyến nghị)
+## Zen Maru Gothic (khuyến nghị)
 
-1. Tải từ [Google Fonts — TikTok Sans](https://fonts.google.com/specimen/TikTok+Sans)
-2. Đặt file TTF vào thư mục này với tên:
+1. Tải từ [Google Fonts — Zen Maru Gothic](https://fonts.google.com/specimen/Zen+Maru+Gothic)  
+   hoặc clone [googlefonts/zen-marugothic](https://github.com/googlefonts/zen-marugothic)
+2. Đặt file TTF vào thư mục này:
 
-   `TikTokSans-Regular.ttf`
+   `ZenMaruGothic-Regular.ttf`
+
+   (tuỳ chọn đậm hơn: `ZenMaruGothic-Medium.ttf`)
 
 3. Trong `podcast.json`:
 
 ```json
 "subtitles": {
-  "font_file": "assets/fonts/TikTokSans-Regular.ttf",
-  "font_name": "TikTok Sans"
+  "font_file": "assets/fonts/ZenMaruGothic-Regular.ttf",
+  "font_name": "Zen Maru Gothic",
+  "font_size": 54
 }
 ```
 
-## Font thay thế (nếu chưa có TikTok Sans)
+Repo đã có sẵn `ZenMaruGothic-Regular.ttf` (OFL).
 
-Đặt một trong các file sau — script tự fallback theo thứ tự:
+## Font thay thế
 
 | File | Ghi chú |
 |------|---------|
-| `Inter-Regular.ttf` | Gần TikTok Sans, sans gọn |
-| `NotoSans-Regular.ttf` | Hỗ trợ tiếng Việt tốt |
+| `TikTokSans-Regular.ttf` | Sans gọn, fallback |
+| `Inter-Regular.ttf` | Sans neutral |
+| `NotoSans-Regular.ttf` | Tiếng Việt tốt |
 
-Hoặc chỉnh `subtitles.font_file` trong `podcast.json` trỏ tới font trên máy.
+Hoặc chỉnh `subtitles.font_file` / `font_name` trong `podcast.json`.

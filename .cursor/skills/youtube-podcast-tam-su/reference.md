@@ -18,9 +18,9 @@
   "motion_default": { "type": "zoom_slow", "amount": 0.045 },
   "subtitles": {
     "enabled": true,
-    "font_file": "assets/fonts/TikTokSans-Regular.ttf",
-    "font_name": "TikTok Sans",
-    "font_size": 76,
+    "font_file": "assets/fonts/ZenMaruGothic-Regular.ttf",
+    "font_name": "Zen Maru Gothic",
+    "font_size": 54,
     "one_sentence_per_cue": true,
     "color": "#FFFFFF",
     "outline_width": 2,
@@ -253,9 +253,12 @@ Burn-in khi render MP4 — không vẽ chữ trong ảnh Gemini.
 | Khóa | Mặc định | Ý nghĩa |
 |------|----------|---------|
 | `enabled` | `true` | Bật/tắt sub |
-| `font_file` | `assets/fonts/TikTokSans-Regular.ttf` | TTF trong repo hoặc project |
-| `font_name` | `TikTok Sans` | Tên font trong ASS |
-| `font_size` | `65` | Cỡ chữ burn-in (1080×1920) |
+| `font_file` | `assets/fonts/ZenMaruGothic-Regular.ttf` | TTF trong repo hoặc project |
+| `font_name` | `Zen Maru Gothic` | Tên font trong ASS |
+| `font_size` | `54` | Cỡ chữ burn-in (1080×1920) |
+| `subtitle_mode` | `karaoke_soft` | Cả câu + `\kf` highlight; `static` = sub tĩnh |
+| `highlight_color` | `#FFF8E7` | Màu từ đã đọc (ASS Secondary) |
+| `primary_alpha` | `40` | ~75% opacity chữ chưa đọc |
 | `one_sentence_per_cue` | `true` | Mỗi lần chỉ hiện **một câu** |
 | `max_chars_per_line` | `26` | Xuống dòng trong cue — tránh tràn ngang |
 | `max_lines` | `4` | Tối đa 4 dòng mỗi cue |

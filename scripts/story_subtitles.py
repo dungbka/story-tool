@@ -14,8 +14,8 @@ ROOT = Path(__file__).resolve().parent.parent
 
 DEFAULT_SUBTITLE_CONFIG: dict[str, Any] = {
     "enabled": True,
-    "font_file": "assets/fonts/TikTokSans-Regular.ttf",
-    "font_name": "TikTok Sans",
+    "font_file": "assets/fonts/ZenMaruGothic-Regular.ttf",
+    "font_name": "Zen Maru Gothic",
     "font_size": 38,
     "color": "#FFFFFF",
     "outline_width": 2,
@@ -30,10 +30,22 @@ DEFAULT_SUBTITLE_CONFIG: dict[str, Any] = {
 
 # Podcast tâm sự 9:16 — burn-in lớn hơn, một câu mỗi lần hiện
 PODCAST_SUBTITLE_DEFAULTS: dict[str, Any] = {
-    "font_size": 65,
-    "max_chars_per_line": 26,
+    "font_file": "assets/fonts/ZenMaruGothic-Regular.ttf",
+    "font_name": "Zen Maru Gothic",
+    "font_size": 54,
+    "max_chars_per_line": 28,
     "max_lines": 4,
     "one_sentence_per_cue": True,
+    "subtitle_mode": "karaoke_soft",
+    "color": "#FFFFFF",
+    "primary_alpha": "40",
+    "highlight_color": "#FFF8E7",
+    "outline_color": "#333333",
+    "outline_width": 1,
+    "fade_in_cs": 120,
+    "fade_out_cs": 120,
+    "min_kf_cs": 10,
+    "min_word_ms": 80,
 }
 
 _STRAY_BACKSLASH = re.compile(r"\\+")
@@ -41,10 +53,231 @@ _DASH_CLAUSE = re.compile(r"\s*[–—]\s*")
 _SENTENCE_SPLIT = re.compile(r"(?<=[.!?…])(?:\s+|$)")
 
 FONT_FALLBACKS = (
+    "assets/fonts/ZenMaruGothic-Regular.ttf",
+    "assets/fonts/ZenMaruGothic-Medium.ttf",
     "assets/fonts/TikTokSans-Regular.ttf",
     "assets/fonts/Inter-Regular.ttf",
     "assets/fonts/NotoSans-Regular.ttf",
 )
+
+
+def font_name_from_path(font_path: Path | None, cfg: dict[str, Any]) -> str:
+    explicit = (cfg.get("font_name") or "").strip()
+    if explicit:
+        return explicit
+    if font_path:
+        n = font_path.name.lower()
+        if "zenmaru" in n or "zen-maru" in n:
+            return "Zen Maru Gothic"
+        if "tiktok" in n:
+            return "TikTok Sans"
+        if "inter" in n:
+            return "Inter"
+        if "noto" in n:
+            return "Noto Sans"
+    return "Zen Maru Gothic"
+
+
+def subtitle_mode(cfg: dict[str, Any]) -> str:
+    return str(cfg.get("subtitle_mode") or "static").strip().lower()
+
+
+def is_karaoke_mode(cfg: dict[str, Any]) -> bool:
+    return subtitle_mode(cfg) in ("karaoke", "karaoke_soft")
+
+
+def tokenize_display_words(text: str) -> list[str]:
+    """Display tokens for karaoke (whitespace-separated after clean)."""
+    cleaned = clean_subtitle_display_text(text)
+    if not cleaned:
+        return []
+    return cleaned.split()
+
+
+def proportional_cue_words(tokens: list[str], duration_ms: int) -> list[dict[str, Any]]:
+    duration_ms = max(int(duration_ms), 1)
+    if not tokens:
+        return []
+    weights = [max(len(t), 1) for t in tokens]
+    wsum = sum(weights)
+    cursor = 0
+    rows: list[dict[str, Any]] = []
+    for i, tok in enumerate(tokens):
+        if i == len(tokens) - 1:
+            end = duration_ms
+        else:
+            end = cursor + max(1, int(round(duration_ms * weights[i] / wsum)))
+        rows.append({"word": tok, "start_ms": cursor, "end_ms": end})
+        cursor = end
+    return rows
+
+
+def match_cue_words(
+    sentence: str,
+    abs_start_ms: int,
+    abs_end_ms: int,
+    all_words: list[dict[str, Any]],
+) -> list[dict[str, Any]] | None:
+    """Map global aligned words to cue-local timings; None if match too weak."""
+    from podcast_lib import normalize_text
+
+    tokens = tokenize_display_words(sentence)
+    if not tokens:
+        return None
+
+    pool = [
+        w
+        for w in all_words
+        if int(w.get("end_ms", 0)) > abs_start_ms and int(w.get("start_ms", 0)) < abs_end_ms
+    ]
+    if not pool:
+        return None
+
+    def norm_token(s: str) -> str:
+        return normalize_text(s).lower()
+
+    matched: list[dict[str, Any]] = []
+    cursor = 0
+    for tok in tokens:
+        target = norm_token(tok)
+        found: dict[str, Any] | None = None
+        for j in range(cursor, len(pool)):
+            if norm_token(str(pool[j].get("word") or "")) == target:
+                found = pool[j]
+                cursor = j + 1
+                break
+        if not found:
+            return None
+        matched.append(
+            {
+                "word": tok,
+                "start_ms": max(int(found["start_ms"]) - abs_start_ms, 0),
+                "end_ms": max(int(found["end_ms"]) - abs_start_ms, 1),
+            }
+        )
+    return matched
+
+
+def build_subtitle_cues_for_scene(
+    sub_text: str,
+    speech_ms: int,
+    *,
+    scene_start_ms: int = 0,
+    all_words: list[dict[str, Any]] | None = None,
+    subtitle_config: dict[str, Any] | None = None,
+) -> list[dict[str, Any]]:
+    """One sentence per cue; optional per-word timings for karaoke."""
+    cfg = subtitle_config or {}
+    sentences = split_subtitle_sentences(sub_text)
+    if not sentences:
+        return []
+
+    schedule = schedule_subtitle_cues_ms(sentences, speech_ms)
+    karaoke = is_karaoke_mode(cfg)
+    cues: list[dict[str, Any]] = []
+
+    for sent, local_start, local_end in schedule:
+        cue: dict[str, Any] = {
+            "text": sent,
+            "start_ms": local_start,
+            "end_ms": local_end,
+        }
+        if karaoke:
+            abs_a = scene_start_ms + local_start
+            abs_b = scene_start_ms + local_end
+            words = None
+            if all_words:
+                words = match_cue_words(sent, abs_a, abs_b, all_words)
+            if not words:
+                words = proportional_cue_words(
+                    tokenize_display_words(sent),
+                    local_end - local_start,
+                )
+            cue["words"] = words
+        cues.append(cue)
+    return cues
+
+
+def _karaoke_fad_tag(cfg: dict[str, Any]) -> str:
+    fade_in = max(int(cfg.get("fade_in_cs", 0)), 0)
+    fade_out = max(int(cfg.get("fade_out_cs", 0)), 0)
+    if fade_in == 0 and fade_out == 0:
+        return ""
+    return f"{{\\fad({fade_in},{fade_out})}}"
+
+
+def _resolve_karaoke_colours(cfg: dict[str, Any]) -> tuple[str, str, str]:
+    primary_alpha = str(cfg.get("primary_alpha") or "40").strip()
+    if len(primary_alpha) == 2:
+        alpha = primary_alpha.upper()
+    else:
+        alpha = "40"
+    primary = _hex_to_ass_bgr(str(cfg.get("color", "#FFFFFF")), alpha=alpha)
+    secondary = _hex_to_ass_bgr(str(cfg.get("highlight_color", "#FFF8E7")))
+    outline_col = _hex_to_ass_bgr(str(cfg.get("outline_color", "#333333")), alpha="00")
+    return primary, secondary, outline_col
+
+
+def _word_durations_cs(
+    tokens: list[str],
+    words: list[dict[str, Any]] | None,
+    cue_duration_ms: int,
+    cfg: dict[str, Any],
+) -> list[int]:
+    min_word_ms = max(int(cfg.get("min_word_ms", 80)), 1)
+    min_kf_cs = max(int(cfg.get("min_kf_cs", 10)), 1)
+    cue_duration_ms = max(int(cue_duration_ms), 1)
+
+    if words and len(words) >= len(tokens):
+        durs_ms: list[int] = []
+        for i, _tok in enumerate(tokens):
+            if i < len(words):
+                w = words[i]
+                dur = int(w.get("end_ms", 0)) - int(w.get("start_ms", 0))
+                dur = max(dur, min_word_ms)
+            else:
+                dur = min_word_ms
+            durs_ms.append(dur)
+    else:
+        weights = [max(len(t), 1) for t in tokens]
+        wsum = sum(weights)
+        durs_ms = [
+            max(min_word_ms, int(round(cue_duration_ms * weights[i] / wsum)))
+            for i in range(len(tokens))
+        ]
+
+    return [max(min_kf_cs, int(round(ms / 10))) for ms in durs_ms]
+
+
+def build_karaoke_dialogue_text(
+    sentence: str,
+    words: list[dict[str, Any]] | None,
+    *,
+    cue_duration_ms: int,
+    cfg: dict[str, Any],
+    max_chars: int,
+    max_lines: int,
+) -> str:
+    tokens = tokenize_display_words(sentence)
+    if not tokens:
+        return ""
+
+    durations_cs = _word_durations_cs(tokens, words, cue_duration_ms, cfg)
+    plain = " ".join(tokens)
+    wrapped = wrap_subtitle_text(plain, max_chars, max_lines=max_lines)
+    line_texts = wrapped.split("\n") if wrapped else [plain]
+
+    lines_out: list[str] = []
+    idx = 0
+    for line in line_texts:
+        line_tokens = line.split()
+        parts: list[str] = []
+        for tok in line_tokens:
+            dur = durations_cs[idx] if idx < len(durations_cs) else int(cfg.get("min_kf_cs", 10))
+            parts.append(f"{{\\kf{dur}}}{escape_ass(tok)}")
+            idx += 1
+        lines_out.append(" ".join(parts))
+    return "\\N".join(lines_out)
 
 
 def merge_subtitle_config(
@@ -292,6 +525,7 @@ def _ass_header(
     outline: int,
     shadow: int,
     primary: str,
+    secondary: str,
     outline_col: str,
     back: str,
     font_name: str,
@@ -308,7 +542,7 @@ def _ass_header(
         "OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, "
         "ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, "
         "Alignment, MarginL, MarginR, MarginV, Encoding\n"
-        f"Style: Podcast,{font_name},{font_size},{primary},{primary},"
+        f"Style: Podcast,{font_name},{font_size},{primary},{secondary},"
         f"{outline_col},{back},0,0,0,0,100,100,0,0,1,{outline},{shadow},"
         f"{align},{margin_h},{margin_h},{margin_v},1\n\n"
         "[Events]\n"
@@ -326,23 +560,20 @@ def build_scene_ass(
     cfg: dict[str, Any],
     font_path: Path | None,
 ) -> str:
-    font_name = str(cfg.get("font_name") or "TikTok Sans")
-    if font_path and not cfg.get("font_name"):
-        if "tiktok" in font_path.name.lower():
-            font_name = "TikTok Sans"
-        elif "inter" in font_path.name.lower():
-            font_name = "Inter"
-        elif "noto" in font_path.name.lower():
-            font_name = "Noto Sans"
-
+    font_name = font_name_from_path(font_path, cfg)
     font_size = int(cfg.get("font_size", 38))
     outline = int(cfg.get("outline_width", 2))
     shadow = int(cfg.get("shadow", 0))
     margin_h = int(cfg.get("margin_h", 72))
     max_chars = resolve_max_chars_per_line(cfg, width)
     max_lines = int(cfg.get("max_lines") or 0)
-    primary = _hex_to_ass_bgr(str(cfg.get("color", "#FFFFFF")))
-    outline_col = _hex_to_ass_bgr(str(cfg.get("outline_color", "#000000")), alpha="96")
+    karaoke = is_karaoke_mode(cfg)
+    if karaoke:
+        primary, secondary, outline_col = _resolve_karaoke_colours(cfg)
+    else:
+        primary = _hex_to_ass_bgr(str(cfg.get("color", "#FFFFFF")))
+        secondary = primary
+        outline_col = _hex_to_ass_bgr(str(cfg.get("outline_color", "#000000")), alpha="96")
     back = "&H00000000"
     align, margin_v = _alignment_and_margin(
         height=height,
@@ -381,6 +612,7 @@ def build_scene_ass(
         align=align,
         margin_v=margin_v,
         primary=primary,
+        secondary=secondary,
         outline_col=outline_col,
         back=back,
     )
@@ -388,7 +620,7 @@ def build_scene_ass(
 
 def build_scene_ass_cues(
     *,
-    cues: list[tuple[str, float, float]],
+    cues: list[tuple[str, float, float]] | list[dict[str, Any]],
     width: int,
     height: int,
     cfg: dict[str, Any],
@@ -402,18 +634,11 @@ def build_scene_ass_cues(
     align: int | None = None,
     margin_v: int | None = None,
     primary: str | None = None,
+    secondary: str | None = None,
     outline_col: str | None = None,
     back: str | None = None,
 ) -> str:
-    font_name = font_name or str(cfg.get("font_name") or "TikTok Sans")
-    if font_path and not cfg.get("font_name"):
-        if "tiktok" in font_path.name.lower():
-            font_name = "TikTok Sans"
-        elif "inter" in font_path.name.lower():
-            font_name = "Inter"
-        elif "noto" in font_path.name.lower():
-            font_name = "Noto Sans"
-
+    font_name = font_name or font_name_from_path(font_path, cfg)
     font_size = int(font_size if font_size is not None else cfg.get("font_size", 38))
     outline = int(outline if outline is not None else cfg.get("outline_width", 2))
     shadow = int(shadow if shadow is not None else cfg.get("shadow", 0))
@@ -423,11 +648,17 @@ def build_scene_ass_cues(
     else:
         max_chars = int(max_chars)
     max_lines = int(cfg.get("max_lines") or 0)
-    primary = primary or _hex_to_ass_bgr(str(cfg.get("color", "#FFFFFF")))
-    outline_col = outline_col or _hex_to_ass_bgr(
-        str(cfg.get("outline_color", "#000000")), alpha="96"
-    )
+    karaoke = is_karaoke_mode(cfg)
+    if karaoke:
+        primary, secondary, outline_col = _resolve_karaoke_colours(cfg)
+    else:
+        primary = primary or _hex_to_ass_bgr(str(cfg.get("color", "#FFFFFF")))
+        secondary = secondary or primary
+        outline_col = outline_col or _hex_to_ass_bgr(
+            str(cfg.get("outline_color", "#000000")), alpha="96"
+        )
     back = back or "&H00000000"
+    fad_tag = _karaoke_fad_tag(cfg) if karaoke else ""
     if align is None or margin_v is None:
         align, margin_v = _alignment_and_margin(
             height=height,
@@ -447,22 +678,42 @@ def build_scene_ass_cues(
         outline=outline,
         shadow=shadow,
         primary=primary,
+        secondary=secondary,
         outline_col=outline_col,
         back=back,
         font_name=font_name,
     )
 
     events: list[str] = []
-    for text, start_s, end_s in cues:
-        line = clean_subtitle_display_text(text)
+    for raw in cues:
+        if isinstance(raw, dict):
+            line = clean_subtitle_display_text(str(raw.get("text") or ""))
+            start_s = int(raw.get("start_ms", 0)) / 1000.0
+            end_s = int(raw.get("end_ms", 0)) / 1000.0
+            words = raw.get("words")
+        else:
+            line = clean_subtitle_display_text(raw[0])
+            start_s, end_s = raw[1], raw[2]
+            words = None
         if not line:
             continue
-        body = escape_ass(wrap_subtitle_text(line, max_chars, max_lines=max_lines))
+        cue_ms = max(int(round((end_s - start_s) * 1000)), 1)
+        if karaoke:
+            body = build_karaoke_dialogue_text(
+                line,
+                words if isinstance(words, list) else None,
+                cue_duration_ms=cue_ms,
+                cfg=cfg,
+                max_chars=max_chars,
+                max_lines=max_lines,
+            )
+        else:
+            body = escape_ass(wrap_subtitle_text(line, max_chars, max_lines=max_lines))
         t0 = max(start_s, 0.0)
         t1 = max(end_s, t0 + 0.08)
         events.append(
             f"Dialogue: 0,{_format_ass_time(t0)},{_format_ass_time(t1)},"
-            f"Podcast,,0,0,0,,{body}\n"
+            f"Podcast,,0,0,0,,{fad_tag}{body}\n"
         )
     return header + "".join(events)
 
@@ -476,9 +727,18 @@ def write_scene_ass(
     duration_s: float,
     cfg: dict[str, Any],
     font_path: Path | None,
-    cues: list[tuple[str, float, float]] | None = None,
+    cues: list[tuple[str, float, float]] | list[dict[str, Any]] | None = None,
+    cue_rows: list[dict[str, Any]] | None = None,
 ) -> Path:
-    if cues:
+    if cue_rows is not None:
+        content = build_scene_ass_cues(
+            cues=cue_rows,
+            width=width,
+            height=height,
+            cfg=cfg,
+            font_path=font_path,
+        )
+    elif cues:
         content = build_scene_ass_cues(
             cues=cues,
             width=width,
@@ -522,13 +782,14 @@ def resolve_scene_subtitle_cues(
             text = clean_subtitle_display_text(str(row.get("text") or ""))
             if not text:
                 continue
-            out.append(
-                {
-                    "text": text,
-                    "start_ms": int(row.get("start_ms", 0)),
-                    "end_ms": int(row.get("end_ms", 0)),
-                }
-            )
+            entry: dict[str, Any] = {
+                "text": text,
+                "start_ms": int(row.get("start_ms", 0)),
+                "end_ms": int(row.get("end_ms", 0)),
+            }
+            if isinstance(row.get("words"), list):
+                entry["words"] = row["words"]
+            out.append(entry)
         return out
 
     sub_text = scene_subtitle_text(scene)
@@ -536,11 +797,7 @@ def resolve_scene_subtitle_cues(
         return []
 
     dur = speech_duration_ms if speech_duration_ms is not None else scene_speech_duration_ms(scene)
-    sentences = split_subtitle_sentences(sub_text)
-    return [
-        {"text": s, "start_ms": a, "end_ms": b}
-        for s, a, b in schedule_subtitle_cues_ms(sentences, dur)
-    ]
+    return build_subtitle_cues_for_scene(sub_text, dur)
 
 
 def subtitles_filter_path(ass_path: Path, fonts_dir: Path | None) -> str:

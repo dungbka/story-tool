@@ -31,6 +31,7 @@ from podcast_lib import (  # noqa: E402
     project_dir_from_script,
     scene_texts,
 )
+from story_subtitles import proportional_cue_words, tokenize_display_words  # noqa: E402
 
 
 def _collect_aligned_words(result) -> list[dict]:
@@ -143,6 +144,44 @@ def ffprobe_duration_ms(path: Path) -> int:
     return int(float(out) * 1000)
 
 
+def aligned_words_to_ms(aligned_words: list[dict]) -> list[dict]:
+    rows: list[dict] = []
+    for w in aligned_words:
+        token = str(w.get("word") or "").strip()
+        if not token:
+            continue
+        start_ms = int(float(w["start"]) * 1000)
+        end_ms = int(float(w["end"]) * 1000)
+        if end_ms <= start_ms:
+            end_ms = start_ms + 1
+        rows.append({"word": token, "start_ms": start_ms, "end_ms": end_ms})
+    return rows
+
+
+def proportional_alignment_words(
+    scenes: list[tuple[str, str]],
+    scene_rows: list[dict],
+) -> list[dict]:
+    """Per-word timings from proportional scene boundaries (karaoke fallback)."""
+    out: list[dict] = []
+    for (_, scene_text), row in zip(scenes, scene_rows):
+        tokens = tokenize_display_words(scene_text)
+        if not tokens:
+            continue
+        dur = max(int(row["end_ms"]) - int(row["start_ms"]), 1)
+        local = proportional_cue_words(tokens, dur)
+        base = int(row["start_ms"])
+        for w in local:
+            out.append(
+                {
+                    "word": w["word"],
+                    "start_ms": base + int(w["start_ms"]),
+                    "end_ms": base + int(w["end_ms"]),
+                }
+            )
+    return out
+
+
 def proportional_align(
     scenes: list[tuple[str, str]],
     audio_duration_ms: int,
@@ -222,6 +261,7 @@ def main() -> int:
     duration_ms = ffprobe_duration_ms(audio_path)
     align_method = "stable-ts"
     scene_rows: list[dict]
+    words_ms: list[dict] = []
 
     try:
         print(
@@ -237,10 +277,12 @@ def main() -> int:
         scene_rows = map_scenes_to_timestamps(
             scenes, aligned_words, audio_duration_ms=duration_ms
         )
+        words_ms = aligned_words_to_ms(aligned_words)
     except (ImportError, RuntimeError) as err:
         print(f"  stable-ts unavailable ({err}); using proportional fallback", file=sys.stderr)
         align_method = "proportional"
         scene_rows = proportional_align(scenes, duration_ms)
+        words_ms = proportional_alignment_words(scenes, scene_rows)
 
     payload = {
         "audio": str(audio_path.relative_to(project_dir))
@@ -252,6 +294,7 @@ def main() -> int:
         "narration_chars": len(narration),
         "audio_duration_ms": duration_ms,
         "scenes": scene_rows,
+        "words": words_ms,
     }
 
     out_path.parent.mkdir(parents=True, exist_ok=True)

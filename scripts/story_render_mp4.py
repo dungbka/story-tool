@@ -104,10 +104,6 @@ def render_scene(
     cue_rows = resolve_scene_subtitle_cues(scene)
     if sub_cfg.get("enabled", True) and cue_rows:
         font_path = resolve_font_file(assets_dir, sub_cfg)
-        timed_cues = [
-            (str(row["text"]), int(row["start_ms"]) / 1000.0, int(row["end_ms"]) / 1000.0)
-            for row in cue_rows
-        ]
         ass_path = write_scene_ass(
             work_dir / f"{scene_id}.ass",
             text="",
@@ -116,7 +112,7 @@ def render_scene(
             duration_s=duration_s,
             cfg=sub_cfg,
             font_path=font_path,
-            cues=timed_cues,
+            cue_rows=cue_rows,
         )
         fonts_dir = font_path.parent if font_path else None
         vf = f"{vf},{subtitles_filter_path(ass_path, fonts_dir)}"

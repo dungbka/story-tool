@@ -27,9 +27,8 @@ from podcast_lib import load_podcast, project_dir_from_script, resolve_path  # n
 from story_format import resolve_aspect_ratio, resolve_dimensions  # noqa: E402
 from story_motion import normalize_motion  # noqa: E402
 from story_subtitles import (  # noqa: E402
+    build_subtitle_cues_for_scene,
     merge_subtitle_config,
-    schedule_subtitle_cues_ms,
-    split_subtitle_sentences,
 )
 
 
@@ -98,6 +97,7 @@ def build_timeline(
     motion_default = normalize_motion(data.get("motion_default"))
     subtitle_config = merge_subtitle_config(None, data)
     subtitles_on = bool(subtitle_config.get("enabled", True))
+    all_words = alignment.get("words") or []
 
     audio_rel = alignment.get("audio") or "audio/narration.mp3"
     source_audio = resolve_path(project_dir, audio_rel)
@@ -155,11 +155,13 @@ def build_timeline(
         if subtitles_on:
             sub_text = (meta.get("subtitle") or meta.get("text") or "").strip()
             if sub_text:
-                sentences = split_subtitle_sentences(sub_text)
-                scene_entry["subtitle_cues"] = [
-                    {"text": s, "start_ms": a, "end_ms": b}
-                    for s, a, b in schedule_subtitle_cues_ms(sentences, speech_ms)
-                ]
+                scene_entry["subtitle_cues"] = build_subtitle_cues_for_scene(
+                    sub_text,
+                    speech_ms,
+                    scene_start_ms=start_ms,
+                    all_words=all_words if isinstance(all_words, list) else None,
+                    subtitle_config=subtitle_config,
+                )
         scenes_out.append(scene_entry)
 
     timeline: dict = {
