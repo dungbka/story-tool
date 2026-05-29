@@ -1,0 +1,112 @@
+{
+  "title": "Chú thỏ và chú gấu (dọc)",
+  "language": "vi-VN",
+  "aspect_ratio": "9:16",
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "line_gap_ms": 300,
+  "scene_tail_ms": 500,
+  "output": "output/final_vertical.mp4",
+  "visual_style": {
+    "base": "Vietnamese children's fairy tale, same 2D animation look in every shot",
+    "era": "timeless storybook countryside",
+    "animation_style": "soft cel-shaded 2D, clean outlines, warm readable colors",
+    "character_sheet_suffix": "Full-body character reference sheet, neutral standing pose, arms relaxed, friendly neutral face, plain soft background, no text",
+    "character_consistency": "Reference images are for face, hair, and costume identity only. Do not copy pose, expression, or background from references. Use the shot camera, action, and expression fields for a new performance in this scene.",
+    "shot_direction_default": "Vertical mobile framing, subject centered, readable on phone screen",
+    "moods": {
+      "cover": "golden hour, inviting vertical storybook cover lighting",
+      "forest_peace": "bright morning forest, calm warm greens"
+    }
+  },
+  "characters": [
+    {
+      "id": "narrator",
+      "name": "Người dẫn chuyện",
+      "visual_prompt": "No character image. Warm female narrator voice only.",
+      "image": null
+    },
+    {
+      "id": "rabbit",
+      "name": "Chú thỏ",
+      "visual_prompt": "Cute cartoon rabbit, soft pastel colors, big eyes, children's book style, tall 9:16 framing",
+      "image": "characters/rabbit.png"
+    }
+  ],
+  "gemini_tts": {
+    "model": "gemini-2.5-pro-tts",
+    "default_prompt": "Sweet, warm, and expressive Vietnamese female voice. Fairy tale narrator style, gentle, kind, and enthusiastic. The tone should be magical and whimsical, with clear pronunciation and natural emotional shifts to capture a child's imagination. Medium-slow pace."
+  },
+  "voices": {
+    "narrator": {
+      "language": "vi-VN",
+      "voice": "Leda",
+      "model": "gemini-2.5-pro-tts",
+      "prompt": "Sweet, warm, and expressive Vietnamese female voice. Fairy tale narrator style, gentle, kind, and enthusiastic. The tone should be magical and whimsical, with clear pronunciation and natural emotional shifts to capture a child's imagination. Medium-slow pace.",
+      "speaking_rate": 0.88,
+      "pitch": 0,
+      "volume_gain_db": 1,
+      "notes": "Nguoi dan chuyen"
+    },
+    "rabbit": {
+      "language": "vi-VN",
+      "voice": "Orus",
+      "model": "gemini-2.5-pro-tts",
+      "prompt": "Cheerful young male character in a children's fairy tale. Bright, innocent, slightly playful.",
+      "speaking_rate": 0.98,
+      "pitch": 0,
+      "volume_gain_db": 0.8,
+      "notes": "Tre em hien"
+    }
+  },
+  "scenes": [
+    {
+      "id": "scene_00",
+      "title": "Bìa",
+      "mood": "cover",
+      "shots": [
+        {
+          "id": "scene_00_cover",
+          "image": "scenes/cover.png",
+          "image_prompt": "Vertical 9:16 forest clearing, rabbit [1] waving, space at top for kid-friendly title lettering",
+          "character_refs": ["rabbit"],
+          "camera": "medium shot, rabbit centered upper two-thirds",
+          "action": "rabbit waving one paw toward viewer",
+          "expression": "cheerful welcoming smile",
+          "hold_ms": 1200,
+          "lines": [
+            {
+              "character_id": "narrator",
+              "text": "Chú thỏ và chú gấu",
+              "audio": "audio/scene_00_cover_narrator.mp3"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "scene_01",
+      "title": "Mở đầu",
+      "mood": "forest_peace",
+      "shots": [
+        {
+          "id": "scene_01_a",
+          "image": "scenes/scene_01_a.png",
+          "image_prompt": "Vertical 9:16 forest clearing at sunset, rabbit [1] in lower third, space above for atmosphere",
+          "character_refs": ["rabbit"],
+          "camera": "medium shot, rabbit on lower third",
+          "action": "rabbit standing among flowers",
+          "expression": "gentle curious smile",
+          "lines": [
+            {
+              "character_id": "narrator",
+              "text": "Ngày xưa, trong khu rừng xanh có một chú thỏ rất hiền.",
+              "audio": "audio/scene_01_a_narrator.mp3"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

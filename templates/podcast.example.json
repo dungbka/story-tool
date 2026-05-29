@@ -1,0 +1,109 @@
+{
+  "title": "Đêm mưa tâm sự (podcast dọc)",
+  "language": "vi-VN",
+  "aspect_ratio": "9:16",
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "scene_tail_ms": 400,
+  "scene_gap_ms": 0,
+  "task_id": "task-010",
+  "output": "output/final.mp4",
+  "scene_join": "\n\n",
+  "motion_default": { "type": "zoom_slow", "amount": 0.045 },
+  "subtitles": {
+    "enabled": true,
+    "font_file": "assets/fonts/TikTokSans-Regular.ttf",
+    "font_name": "TikTok Sans",
+    "font_size": 65,
+    "color": "#FFFFFF",
+    "outline_width": 2,
+    "outline_color": "#000000",
+    "position": "center_lower",
+    "margin_v_ratio": 0.4,
+    "margin_h": 72,
+    "max_chars_per_line": 26,
+    "max_lines": 4,
+    "one_sentence_per_cue": true
+  },
+  "visual_style": {
+    "base": "Makoto Shinkai cinematic anime like Your Name and 5 Centimeters Per Second, Vietnamese introspective mood, landscape-first environmental storytelling, recurring young woman only as small distant or back-turned figure",
+    "animation_style": "Makoto Shinkai film aesthetic: hyper-detailed luminous skies and cloudscapes, golden hour and blue hour light, soft bloom and subtle lens flare, delicate linework, realistic anime proportions not chibi, cinematic depth of field, rich gradients, reflective wet surfaces, rain, light particles, subtle film grain",
+    "character_sheet_suffix": "Full-body character reference sheet, neutral standing pose, plain soft gradient sky background, Shinkai-style lighting, no text",
+    "character_consistency": "Reference images are for face, hair, and costume identity only. Do not copy pose or background. Wide shots: small figure, back view, or silhouette — match outfit and hair from reference only.",
+    "shot_direction_default": "Vertical 9:16 wide cinematic framing, 60-80% sky or environment, figure small or absent, melancholic wistful mood, no face close-up",
+    "shot_composition_suffix": "Vertical 9:16 environmental composition, Makoto Shinkai sky and scenery dominant, hyper-detailed background, no portrait framing, no text, no watermark",
+    "moods": {
+      "cover": "magic hour sky gradient filling vertical frame, tiny optional silhouette, soft lens flare",
+      "cozy_night": "warm lamp glow against deep blue rainy window, rooftops and vast twilight sky",
+      "reflective": "rain on train window, blurred platform lights, blue hour like 5 Centimeters Per Second",
+      "melancholy": "empty railway at dusk, purple-orange sky, distant figures crossing paths",
+      "hopeful": "golden morning tree-lined road, brilliant clouds, small figure walking toward light"
+    }
+  },
+  "characters": [
+    {
+      "id": "host",
+      "name": "Nữ host",
+      "visual_prompt": "Vietnamese young woman, long dark brown hair, soft eyes, white blouse with navy cardigan, gentle demeanor",
+      "image": "characters/host.png"
+    }
+  ],
+  "gemini_tts": {
+    "model": "gemini-2.5-pro-tts",
+    "voice": "Despina",
+    "language": "vi-VN",
+    "prompt": "Vietnamese female narrator. Northern Vietnamese accent (Hanoi). Warm, intimate, emotional late-night storytelling tone. Soft feminine voice with a close-mic feeling. Age around 24-28. Speak naturally like a young woman sharing personal thoughts on TikTok at night. Calm, sincere, slightly melancholic, comforting, and reflective. Medium-slow pace. Clear but natural pronunciation. Gentle breathing is acceptable. Speak with natural rhythm and emotional pacing. Pause gently at line breaks or ellipses as if reflecting on the thought. Occasional slight hesitation is natural. Keep the emotion restrained, sincere, warm, and intimate. Do not sound theatrical, overly polished, or overly energetic. Avoid reading every word too perfectly. Maintain consistent tone and emotion across all segments.",
+    "speaking_rate": 0.96,
+    "pitch": 0,
+    "volume_gain_db": 0
+  },
+  "narration": "Chào các bạn, hôm nay mình muốn kể một chút về những đêm mưa.\n\nCó những lúc thành phố im lặng đến lạ, chỉ còn tiếng mưa gõ lên cửa sổ.\n\nMình ngồi bên ly trà, nghĩ về những điều chưa nói hết.\n\nVà biết rằng, ngày mai trời sẽ sáng lại.",
+  "scenes": [
+    {
+      "id": "scene_00",
+      "title": "Cover",
+      "text": "Chào các bạn, hôm nay mình muốn kể một chút về những đêm mưa.",
+      "mood": "cover",
+      "image": "scenes/scene_00.png",
+      "image_prompt": "Vertical magic hour sky over quiet city rooftops, tiny silhouette on distant overpass, Shinkai lens flare, no face visible",
+      "camera": "extreme wide, sky fills upper two-thirds",
+      "action": "clouds drifting, last light fading",
+      "expression": "wistful atmospheric calm"
+    },
+    {
+      "id": "scene_01",
+      "title": "Im lặng",
+      "text": "Có những lúc thành phố im lặng đến lạ, chỉ còn tiếng mưa gõ lên cửa sổ.",
+      "mood": "cozy_night",
+      "image": "scenes/scene_01.png",
+      "image_prompt": "Rain streaks on apartment window at night, blurred city lights below, empty room edge, vast dark blue sky reflection",
+      "camera": "wide interior, window upper third, no person",
+      "action": "rain falling outside, curtain slightly open",
+      "expression": "lonely quiet atmosphere"
+    },
+    {
+      "id": "scene_02",
+      "title": "Ly trà",
+      "text": "Mình ngồi bên ly trà, nghĩ về những điều chưa nói hết.",
+      "mood": "reflective",
+      "image": "scenes/scene_02.png",
+      "character_refs": ["host"],
+      "image_prompt": "Small figure back-turned by window seat, steam from tea cup, rain on glass, figure tiny in frame, Shinkai blue hour",
+      "camera": "wide shot from behind, figure lower third",
+      "action": "gazing at rain outside, still posture",
+      "expression": "contemplative mood through posture"
+    },
+    {
+      "id": "scene_03",
+      "title": "Hy vọng",
+      "text": "Và biết rằng, ngày mai trời sẽ sáng lại.",
+      "mood": "hopeful",
+      "image": "scenes/scene_03.png",
+      "image_prompt": "Golden morning over tree-lined road, brilliant Shinkai cumulus, small distant figure walking toward light, no face close-up",
+      "camera": "extreme wide, sky dominant",
+      "action": "first light breaking through clouds",
+      "expression": "quiet hopeful atmosphere"
+    }
+  ]
+}

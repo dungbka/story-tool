@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# Local secrets
+.env
+
+# Python venvs
+.venv/
+.venv-sheets/
+
+# Google Sheets credentials (never commit)
+*-sa.json
+**/google-sheet/*.json
+
+# Per-task / per-episode working data (local, regenerated)
+tasks/
+projects/
+
+# OS / editor
+.DS_Store

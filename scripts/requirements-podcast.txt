@@ -1,0 +1,2 @@
+# Forced alignment for podcast pipeline (install into main .venv)
+stable-ts>=2.17.0
