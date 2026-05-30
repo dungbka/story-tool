@@ -1,0 +1,4 @@
+# Một ElevenLabs API key mỗi dòng (dòng đầu được thử trước).
+# Key hết quota → script chuyển sang old-keys.txt và thử dòng tiếp theo.
+# Mỗi tháng quota reset → copy key từ old-keys.txt về đây.
+YOUR_ELEVENLABS_API_KEY_HERE

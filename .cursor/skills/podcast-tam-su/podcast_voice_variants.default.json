@@ -1,0 +1,13 @@
+{
+  "_comment": "Per topic: 4 Gemini TTS passes (2× Leda + 2× Sulafat). ElevenLabs tạm tắt — bật lại: copy variant từ podcast_voice_variants.with_elevenlabs.json",
+  "variants": [
+    { "id": "leda-1", "provider": "gemini", "voice": "Leda", "label": "Leda take 1" },
+    { "id": "leda-2", "provider": "gemini", "voice": "Leda", "label": "Leda take 2" },
+    { "id": "sulafat-1", "provider": "gemini", "voice": "Sulafat", "label": "Sulafat take 1" },
+    { "id": "sulafat-2", "provider": "gemini", "voice": "Sulafat", "label": "Sulafat take 2" }
+  ],
+  "variants_dir": "variants",
+  "output_dir": "output",
+  "output_pattern": "{id}.mp4",
+  "shared_assets": ["podcast.json", "characters/", "scenes/"]
+}

@@ -1,0 +1,11 @@
+{
+  "model": "gemini-2.5-pro-tts",
+  "voice": "Leda",
+  "language": "vi-VN",
+  "prompt": "Vietnamese female narrator. Northern Vietnamese accent (Hanoi). Intimate late-night podcast, very understated delivery. Speak flat, calm, and conversational — like talking quietly to one close friend, not performing. Soft close-mic. Age around 24-28. Medium pace; not slow-dramatic. No emphasis on individual words, no trailer voice, no TikTok energy, no motivational speaker tone. Minimal pitch variation; even volume. Pause naturally only at commas and sentence ends; do not punch or stress line breaks. Gentle, sincere, slightly tired but warm. Do not sound theatrical, overly polished, or announcer-like. Avoid reading every word too perfectly.",
+  "speaking_rate": 0.98,
+  "pitch": 0,
+  "volume_gain_db": 0,
+  "_reference_sample": "tasks/task-008/samples_all_voices_regional_pro/female_hanoi_despina.mp3",
+  "_chosen_task": "task-008"
+}

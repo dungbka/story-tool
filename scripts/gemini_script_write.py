@@ -4,7 +4,7 @@ Tạo 3 kịch bản TikTok/tâm sự từ chủ đề + script mẫu (Vertex Ge
 
 Bước 1: Gemini chọn 3 mẫu phù hợp và viết 3 bản mới (JSON).
 Bước 2: Gemini thêm pause/hesitation cho TTS (…, dấu câu).
-Tùy chọn: ghi script1–3 lên sheet và Status = WRITE_SCRIPT_DONE.
+Tùy chọn: ghi script1–3 lên sheet và Status = SCRIPT_REVIEW_WAITING.
 
 Usage:
   .venv/bin/python scripts/gemini_script_write.py \\
@@ -341,7 +341,7 @@ def main() -> int:
         from sheets_client import write_scripts_to_sheet  # noqa: E402
 
         write_scripts_to_sheet(args.task_id, result["scripts"])
-        print(f"\nSheet updated: {args.task_id} → WRITE_SCRIPT_DONE")
+        print(f"\nSheet updated: {args.task_id} → SCRIPT_REVIEW_WAITING")
 
     return 0
 

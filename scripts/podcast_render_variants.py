@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Render 4 voice-variant MP4s per podcast topic (2× Leda + 2× Sulafat).
+Render voice-variant MP4s per podcast topic (4× Gemini by default; ElevenLabs optional via variants file).
 
 Shared once per topic: scenes, characters, podcast.json text/images/motion.
 Per variant: TTS → align → timeline under variants/<id>/; MP4 deliverable → output/<task-id>-<id>.mp4.
@@ -18,6 +18,7 @@ import json
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 SCRIPT_DIR = Path(__file__).resolve().parent
@@ -26,7 +27,7 @@ if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
 DEFAULT_VARIANTS_FILE = (
-    ROOT / ".cursor/skills/youtube-podcast-tam-su/podcast_voice_variants.default.json"
+    ROOT / ".cursor/skills/podcast-tam-su/podcast_voice_variants.default.json"
 )
 TASK_ID_RE = re.compile(r"^task-\d+$", re.I)
 
@@ -115,6 +116,11 @@ def main() -> int:
         help="Skip character/scene image generation (reuse existing assets)",
     )
     parser.add_argument(
+        "--skip-tts",
+        action="store_true",
+        help="Reuse variants/<id>/audio/narration.mp3 when present (no TTS API call)",
+    )
+    parser.add_argument(
         "--task-id",
         metavar="task-####",
         default=None,
@@ -125,6 +131,12 @@ def main() -> int:
         "--polish",
         action="store_true",
         help="Run podcast_polish_narration.py --apply before TTS (once)",
+    )
+    parser.add_argument(
+        "--tts-delay",
+        type=float,
+        default=15.0,
+        help="Seconds to wait before each additional variant TTS call (default: 15, 0=off)",
     )
     args = parser.parse_args()
 
@@ -172,9 +184,17 @@ def main() -> int:
             ]
         )
 
-    for row in variants:
+    for i, row in enumerate(variants):
+        if i > 0 and args.tts_delay > 0:
+            print(
+                f"\nPause {args.tts_delay:.0f}s before next variant TTS (rate limit)...",
+                flush=True,
+            )
+            time.sleep(args.tts_delay)
+
         vid = row["id"]
-        voice = row["voice"]
+        provider = (row.get("provider") or "gemini").strip().lower()
+        voice = row.get("voice")
         label = row.get("label") or vid
         work_dir = project_dir / "variants" / vid
         audio_dir = work_dir / "audio"
@@ -189,18 +209,26 @@ def main() -> int:
         # Relative from variants/<id>/ → project output/
         output_rel = f"../../output/{out_name}.mp4"
 
-        print(f"\n=== {label} ({vid}) voice={voice} ===", flush=True)
-        run(
-            [
+        print(f"\n=== {label} ({vid}) provider={provider} voice={voice or '-'} ===", flush=True)
+        if args.skip_tts and narration_mp3.is_file() and narration_mp3.stat().st_size > 0:
+            print(f"  skip TTS — reuse {narration_mp3}", flush=True)
+        else:
+            tts_cmd = [
                 py,
                 str(SCRIPT_DIR / "podcast_tts_synthesize.py"),
                 str(podcast_path),
-                "--voice",
-                voice,
                 "-o",
                 str(narration_mp3),
+                "--provider",
+                provider,
             ]
-        )
+            if provider == "elevenlabs":
+                voice_id = (row.get("voice_id") or "").strip()
+                if voice_id:
+                    tts_cmd.extend(["--voice-id", voice_id])
+            elif voice:
+                tts_cmd.extend(["--voice", voice])
+            run(tts_cmd)
         run(
             [
                 py,

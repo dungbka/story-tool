@@ -48,7 +48,7 @@ Chọn **một** format khi bắt đầu project; ghi vào `script.json`:
 
 ## Task Google Sheet — chọn kịch bản (`script1`–`script3`)
 
-Khi làm **task tạo video** trên tab `AI task` (skill `story-sheet-tasks`), sheet có thể đã có **3 kịch bản** ở cột **`script1`**, **`script2`**, **`script3`** (thường sau bước viết script — Status `WRITE_SCRIPT_DONE`; xem skill `tiktok-script-writer`).
+Khi làm **task tạo video** trên tab `AI task` (skill `story-sheet-tasks`), sheet có thể đã có **3 kịch bản** ở cột **`script1`**, **`script2`**, **`script3`** (thường sau human duyệt script — Status **`REVIEW_SCRIPT_DONE`**; trước đó `SCRIPT_REVIEW_WAITING` từ `tiktok-script-writer`).
 
 1. `scripts/sheets_client.py get task-####` — đọc `description`, `script1`, `script2`, `script3`.
 2. **Chọn biến thể:** cột **Description** phải chỉ định dùng kịch bản nào — ví dụ `script1`, `script 2`, `kịch bản 3`, `dùng script2`.
@@ -334,7 +334,7 @@ Env override: `GEMINI_TTS_MODEL`, `GEMINI_TTS_VOICE`, `GEMINI_TTS_PROMPT`, `GEMI
 
 Per shot trong `script.json`: `"motion": { "type": "pan_right", "amount": 0.05 }` hoặc `"motion": "none"`.
 
-Types: `zoom_in`, `zoom_out`, `pan_left`, `pan_right`, `pan_up`, `pan_down`, `none`. Chi tiết: skill `youtube-podcast-tam-su` · `scripts/story_motion.py`.
+Types: `zoom_in`, `zoom_out`, `pan_left`, `pan_right`, `pan_up`, `pan_down`, `none`. Chi tiết: skill `podcast-tam-su` · `scripts/story_motion.py`.
 
 ---
 

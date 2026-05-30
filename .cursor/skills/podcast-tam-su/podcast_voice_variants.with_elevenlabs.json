@@ -1,0 +1,14 @@
+{
+  "_comment": "Optional: thêm elevenlabs-1 vào podcast_voice_variants.default.json khi bật lại ElevenLabs",
+  "variants": [
+    { "id": "leda-1", "provider": "gemini", "voice": "Leda", "label": "Leda take 1" },
+    { "id": "leda-2", "provider": "gemini", "voice": "Leda", "label": "Leda take 2" },
+    { "id": "sulafat-1", "provider": "gemini", "voice": "Sulafat", "label": "Sulafat take 1" },
+    { "id": "sulafat-2", "provider": "gemini", "voice": "Sulafat", "label": "Sulafat take 2" },
+    { "id": "elevenlabs-1", "provider": "elevenlabs", "label": "ElevenLabs take 1" }
+  ],
+  "variants_dir": "variants",
+  "output_dir": "output",
+  "output_pattern": "{id}.mp4",
+  "shared_assets": ["podcast.json", "characters/", "scenes/"]
+}

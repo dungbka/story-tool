@@ -42,82 +42,41 @@ def build_narration(data: dict[str, Any]) -> str:
     return joiner.join(parts)
 
 
-def rule_polish_text_for_tts(text: str, *, max_line_chars: int = 38) -> str:
+def rule_polish_text_for_tts(text: str, *, max_line_chars: int = 52) -> str:
     """
-    Heuristic pause/rhythm for Gemini TTS without an LLM call.
-    Keeps meaning; adds … and line breaks for breath.
+    Light cleanup for Gemini TTS: flat rhythm, few pauses (no heavy …).
     """
     text = text.replace("\r\n", "\n").strip()
     if not text:
         return ""
 
-    def polish_line(line: str) -> list[str]:
-        line = re.sub(r"\s*[–—]\s*", ", ", line)
-        line = re.sub(r"\s+", " ", line).strip()
-        if not line:
-            return []
+    text = re.sub(r"\s*[–—]\s*", ", ", text)
+    text = re.sub(r"\.{3,}", ".", text)
+    text = text.replace("…", "")
+    text = re.sub(r"\s+", " ", text).strip()
 
-        # Light hesitation before questions
-        if "?" in line and "…" not in line and "..." not in line:
-            line = re.sub(r"(\S)\s*(\?)", r"\1…\2", line, count=1)
+    sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", text) if s.strip()]
+    if not sentences:
+        return text
 
-        # Common podcast openers
-        line = re.sub(r"^(Đôi khi),", r"\1…", line)
-        line = re.sub(r"^(Mỗi sáng),", r"\1…", line)
-        line = re.sub(r"^(Có thể)", r"\1…", line)
-        line = re.sub(r"^(Hay)\s", r"\1… ", line)
-        line = re.sub(r"^(Và)\s", r"\1… ", line)
-
-        if len(line) <= max_line_chars:
-            return [line]
-
-        out: list[str] = []
-        if ", " in line:
-            parts = [p.strip() for p in line.split(", ") if p.strip()]
-            cur = parts[0]
-            for part in parts[1:]:
-                joiner = ", "
-                if len(cur) + len(joiner) + len(part) > max_line_chars and cur:
-                    if not cur.endswith("…"):
-                        cur = cur.rstrip(".") + "…"
-                    out.append(cur)
-                    cur = part
-                else:
-                    cur = cur + joiner + part if cur else part
-            if cur:
-                out.append(cur)
-            return out
-
-        # Hard wrap very long lines without commas
-        if len(line) > max_line_chars * 2:
-            words = line.split()
-            cur_words: list[str] = []
-            cur_len = 0
-            for w in words:
-                add = len(w) + (1 if cur_words else 0)
-                if cur_len + add > max_line_chars and cur_words:
-                    chunk = " ".join(cur_words)
-                    if not chunk.endswith("…"):
-                        chunk += "…"
-                    out.append(chunk)
-                    cur_words = [w]
-                    cur_len = len(w)
-                else:
-                    cur_words.append(w)
-                    cur_len += add
-            if cur_words:
-                out.append(" ".join(cur_words))
-            return out
-
-        return [line]
-
-    result_lines: list[str] = []
-    for block in text.split("\n"):
-        block = block.strip()
-        if not block:
+    lines: list[str] = []
+    buf = ""
+    for sent in sentences:
+        candidate = f"{buf} {sent}".strip() if buf else sent
+        if len(candidate) <= max_line_chars:
+            buf = candidate
             continue
-        result_lines.extend(polish_line(block))
-    return "\n".join(result_lines)
+        if buf:
+            lines.append(buf)
+        buf = sent
+    if buf:
+        lines.append(buf)
+
+    if len(lines) > 2:
+        mid = (len(lines) + 1) // 2
+        lines = [" ".join(lines[:mid]), " ".join(lines[mid:])]
+
+    return "\n".join(lines)
 
 
 def normalize_text(text: str) -> str:

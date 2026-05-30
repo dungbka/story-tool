@@ -41,6 +41,8 @@ python3 -m venv .venv-sheets
 
 Run CLI: `.venv-sheets/bin/python scripts/sheets_client.py <command>`
 
+Auto-dispatch (optional): `.venv-sheets/bin/python scripts/task_dispatcher.py --once` — macOS mặc định mở **Terminal.app** mới để xem output agent; `--inline` chạy trong terminal hiện tại; `--terminal iterm` cho iTerm2.
+
 Share the spreadsheet with the service account email as **Editor** (JSON field `client_email`).
 
 ## Status rules (strict)
@@ -52,11 +54,13 @@ Share the spreadsheet with the service account email as **Editor** (JSON field `
 | `AI_NEED_CONFIRM` | **STOP** — no code changes for this task |
 | `HUMAN_RESPONDED` | `start` then re-read Q&A; implement or `ask` again |
 | `REJECTED` | `start` only if `Rejected_Reason` is filled; fix; then `complete --fix` |
+| `SCRIPT_REVIEW_WAITING` | **STOP** — human reviews script1–3 on sheet |
+| `REVIEW_SCRIPT_DONE` | `start` → video/podcast pipeline (scripts approved; read Description for script choice) |
 | `AI_DONE` | **STOP** — human reviews |
 | `AI_FIXED` | **STOP** — human re-reviews after rejection fix |
 | `DONE` / `REVIEWING` | Do not modify unless user asks |
 
-AI must **never** set `HUMAN_RESPONDED`, `REJECTED`, `REVIEWING`, or `DONE`.
+AI must **never** set `HUMAN_RESPONDED`, `REJECTED`, `REVIEWING`, `DONE`, or `REVIEW_SCRIPT_DONE` (human sets after script review).
 
 Allowed AI terminal statuses: `AI_DONE` (`complete`) or `AI_FIXED` (`complete --fix`).
 
@@ -69,6 +73,8 @@ Allowed AI terminal statuses: `AI_DONE` (`complete`) or `AI_FIXED` (`complete --
 | *làm task todo* / *task TODO* | `fetch TODO --brief` |
 | *task REJECTED* | `fetch REJECTED --brief` |
 | *task TODO và REJECTED* | `fetch TODO,REJECTED --brief` |
+| *task sẵn sàng làm video* | `fetch REVIEW_SCRIPT_DONE --brief` |
+| *dispatcher queue* | `fetch TODO,HUMAN_RESPONDED,REVIEW_SCRIPT_DONE --brief` |
 | *làm task-1001* (có ID) | `get task-1001` — **không** cần fetch |
 
 ```bash
@@ -97,7 +103,7 @@ Sau `fetch`: với từng `task_id` cần làm → **`get <task_id>`** (đủ De
 
 1. `get task-1001` — inspect `status`, `task_name`, `description`, `rejected_reason`, Q&A.
 2. If `AI_NEED_CONFIRM`, `AI_DONE`, `AI_FIXED`, or `DONE` → explain and **stop** (unless user explicitly continues an allowed path).
-3. If `TODO` or `HUMAN_RESPONDED` or `REJECTED` → `start task-1001` → `AI_WORKING`.
+3. If `TODO`, `HUMAN_RESPONDED`, `REJECTED`, or `REVIEW_SCRIPT_DONE` → `start task-1001` → `AI_WORKING`.
    - For `REJECTED`: read `Rejected_Reason`; `start` copies it into `spec.md`. If empty → stop.
 4. Read `tasks/task-1001/spec.md`; use kids-youtube-story-video skill when task is video-related.
 5. Missing info → `ask` → `AI_NEED_CONFIRM` → **stop** until human sets `HUMAN_RESPONDED`.

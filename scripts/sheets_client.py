@@ -43,8 +43,9 @@ STATUSES = frozenset(
 # Content pipeline statuses (script generation, etc.) — not AI task workflow
 PRODUCTION_STATUSES = frozenset(
     {
-        "WRITE_SCRIPT_DONE",
+        "SCRIPT_REVIEW_WAITING",
         "WRITE_SCRIPT_TODO",
+        "REVIEW_SCRIPT_DONE",
     }
 )
 
@@ -64,7 +65,7 @@ REQUIRED_COLUMNS = [
     "Task_Result",
 ]
 
-OPTIONAL_COLUMNS = ["Note", "script1", "script2", "script3", "Topic"]
+OPTIONAL_COLUMNS = ["Note", "script1", "script2", "script3", "caption", "Topic"]
 
 HEADER_ALIASES: dict[str, list[str]] = {
     "Task_Name": ["Task_Name", "Task_Name/Screen_Name"],
@@ -73,6 +74,7 @@ HEADER_ALIASES: dict[str, list[str]] = {
     "script1": ["script1", "scrupt1"],
     "script2": ["script2", "scrupt2"],
     "script3": ["script3", "scrupt3"],
+    "caption": ["caption", "Caption"],
 }
 
 
@@ -189,6 +191,7 @@ def _row_to_task(headers_map: dict[str, int], row: list[str], sheet_row: int) ->
         "script1": col("script1") if "script1" in headers_map else "",
         "script2": col("script2") if "script2" in headers_map else "",
         "script3": col("script3") if "script3" in headers_map else "",
+        "caption": col("caption") if "caption" in headers_map else "",
     }
 
 
@@ -407,7 +410,7 @@ def ask_human(task_id: str, question: str) -> dict[str, Any]:
 def start_task(task_id: str) -> dict[str, Any]:
     tid = _normalize_task_id(task_id)
     task = get_task(tid)
-    allowed = {"TODO", "HUMAN_RESPONDED", "REJECTED"}
+    allowed = {"TODO", "HUMAN_RESPONDED", "REJECTED", "REVIEW_SCRIPT_DONE"}
     status = task["status"]
     if status == "HUMAN_RESPONED":
         status = "HUMAN_RESPONDED"
@@ -433,13 +436,39 @@ def start_task(task_id: str) -> dict[str, Any]:
     return set_status(tid, "AI_WORKING")
 
 
+_SCRIPT_CHOICE_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"\bscript\s*3\b|kịch\s*bản\s*3\b", re.I), "script3"),
+    (re.compile(r"\bscript\s*2\b|kịch\s*bản\s*2\b", re.I), "script2"),
+    (re.compile(r"\bscript\s*1\b|kịch\s*bản\s*1\b", re.I), "script1"),
+)
+
+
+def resolve_chosen_script(task: dict[str, Any]) -> tuple[str, str]:
+    """Return (script_key, text) from task using Description + script1–3 columns."""
+    desc = (task.get("description") or "").strip()
+    key: str | None = None
+    for pattern, name in _SCRIPT_CHOICE_PATTERNS:
+        if pattern.search(desc):
+            key = name
+            break
+    if not key:
+        raise ValueError(
+            "Description must specify script1, script2, or script3 "
+            "(e.g. 'dùng script2', 'kịch bản 1')."
+        )
+    text = (task.get(key) or "").strip()
+    if not text:
+        raise ValueError(f"Column {key!r} is empty on sheet.")
+    return key, text
+
+
 def write_scripts_to_sheet(
     task_id: str,
     scripts: list[str],
     *,
-    sheet_status: str = "WRITE_SCRIPT_DONE",
+    sheet_status: str = "SCRIPT_REVIEW_WAITING",
 ) -> dict[str, Any]:
-    """Write script1–script3 and set production status (e.g. WRITE_SCRIPT_DONE)."""
+    """Write script1–script3 and set production status (e.g. SCRIPT_REVIEW_WAITING)."""
     if len(scripts) != 3:
         raise ValueError(f"Expected exactly 3 scripts, got {len(scripts)}")
     tid = _normalize_task_id(task_id)
@@ -461,6 +490,21 @@ def write_scripts_to_sheet(
         raise ValueError(f"Invalid sheet_status {status!r}")
     updates.append((_cell(hmap, "Status", task["sheet_row"]), status))
     _update_cells(updates)
+    return get_task(tid)
+
+
+def write_caption_to_sheet(task_id: str, caption: str) -> dict[str, Any]:
+    """Write a single TikTok caption to column `caption`."""
+    text = caption.strip()
+    if not text:
+        raise ValueError("caption is empty")
+    tid = _normalize_task_id(task_id)
+    headers, _ = _read_all_rows()
+    hmap = _header_index(headers)
+    if "caption" not in hmap:
+        raise RuntimeError("Sheet missing column 'caption'. Add caption to the tab.")
+    task = get_task(tid)
+    _update_cells([(_cell(hmap, "caption", task["sheet_row"]), text)])
     return get_task(tid)
 
 
@@ -590,7 +634,8 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     p_start = sub.add_parser(
-        "start", help="TODO | HUMAN_RESPONDED | REJECTED -> AI_WORKING"
+        "start",
+        help="TODO | HUMAN_RESPONDED | REJECTED | REVIEW_SCRIPT_DONE -> AI_WORKING",
     )
     p_start.add_argument("task_id")
 
@@ -604,7 +649,7 @@ def main(argv: list[str] | None = None) -> int:
 
     p_scripts = sub.add_parser(
         "write-scripts",
-        help="Write script1–3 and set WRITE_SCRIPT_DONE (production)",
+        help="Write script1–3 and set SCRIPT_REVIEW_WAITING (production)",
     )
     p_scripts.add_argument("task_id")
     p_scripts.add_argument("script1")
@@ -612,9 +657,13 @@ def main(argv: list[str] | None = None) -> int:
     p_scripts.add_argument("script3")
     p_scripts.add_argument(
         "--status",
-        default="WRITE_SCRIPT_DONE",
-        help="Status after write (default: WRITE_SCRIPT_DONE)",
+        default="SCRIPT_REVIEW_WAITING",
+        help="Status after write (default: SCRIPT_REVIEW_WAITING)",
     )
+
+    p_caption = sub.add_parser("write-caption", help="Write caption column for a task")
+    p_caption.add_argument("task_id")
+    p_caption.add_argument("caption", help="Full caption text (quote if spaces)")
 
     p_done = sub.add_parser("complete", help="Write result.json and set AI_DONE or AI_FIXED")
     p_done.add_argument("task_id")
@@ -688,6 +737,8 @@ def main(argv: list[str] | None = None) -> int:
                     sheet_status=args.status,
                 )
             )
+        elif args.cmd == "write-caption":
+            _print_task(write_caption_to_sheet(args.task_id, args.caption))
         elif args.cmd == "complete":
             sheet_status = "AI_FIXED" if args.fix else "AI_DONE"
             _print_task(

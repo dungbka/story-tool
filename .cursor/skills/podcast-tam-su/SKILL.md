@@ -1,11 +1,11 @@
 ---
-name: youtube-podcast-tam-su
+name: podcast-tam-su
 description: >-
   Produces vertical 9:16 podcast tâm sự videos: Shinkai landscape-first anime
   (poetic/melancholic scenery, distant figures — not face close-ups every shot),
   four voice variants (2× Leda + 2× Sulafat), forced alignment, MP4 with motion
-  and burn-in subtitles. Sheet tasks: read script1–3; Description must name script. Use when the user asks for video
-  podcast tâm sự, YouTube podcast vertical, or this podcast pipeline.
+  and burn-in subtitles. Sheet tasks: read script1–3; Description must name script; generate one TikTok caption.
+  Use when the user asks for video podcast tâm sự, YouTube podcast vertical, or this podcast pipeline.
 ---
 
 # Video podcast tâm sự YouTube (9:16)
@@ -95,44 +95,72 @@ Mẫu tham chiếu đã chọn (task-008): `tasks/task-008/samples_all_voices_re
 
 ## Task Google Sheet — chọn kịch bản (`script1`–`script3`)
 
-Khi làm **task tạo video** trên tab `AI task` (skill `story-sheet-tasks`), sheet có thể đã có **3 kịch bản** ở cột **`script1`**, **`script2`**, **`script3`** (thường sau bước viết script — Status `WRITE_SCRIPT_DONE`; xem skill `tiktok-script-writer`).
+Khi làm **task tạo video** trên tab `AI task` (skill `story-sheet-tasks`), sheet có thể đã có **3 kịch bản** ở cột **`script1`**, **`script2`**, **`script3`** (thường sau human duyệt script — Status **`REVIEW_SCRIPT_DONE`**; trước đó `SCRIPT_REVIEW_WAITING` từ `tiktok-script-writer`).
 
 1. `scripts/sheets_client.py get task-####` — đọc `description`, `script1`, `script2`, `script3`.
 2. **Chọn biến thể:** cột **Description** phải chỉ định dùng kịch bản nào — ví dụ `script1`, `script 2`, `kịch bản 3`, `dùng script2`.
 3. **Description không chỉ định** → **dừng**, hỏi user chọn `script1` / `script2` / `script3` (`ask` trên sheet hoặc hỏi trong chat). **Không** tự chọn.
 4. Cột script đã chọn **trống** → báo / `ask` (có thể chưa viết script).
 5. Nội dung script đã chọn = đầu vào **Bước 1–2** (đọc kịch bản → chia cảnh → `podcast.json` + `narration`).
+6. **Caption TikTok (1 caption)** — sau khi đã chốt script (mục dưới); ghi cột **`caption`** trên sheet.
+
+---
+
+## Caption TikTok (1 caption — sau khi chốt script)
+
+Chỉ tạo **một** caption cho kịch bản đã chọn (`script1` / `script2` / `script3`). Không tạo ở bước viết 3 script (`tiktok-script-writer`).
+
+**Khi nào:** ngay sau mục **Task Google Sheet — chọn kịch bản** (Description đã chỉ định script và cột script không trống). Chạy **trước** chia cảnh / `podcast.json` nếu caption còn trống.
+
+**Phong cách:** ngắn, tự nhiên, tâm sự đêm khuya; buồn nhẹ / tiếc nuối / cô đơn / healing / yêu đơn phương; 1 hook relatable; có thể `…`; emoji tối thiểu; hashtag tham khảo `#podcast #yeuthuong #tamsu #tinhyeu #chiatay #xuhuong #fyp #viral`; vibe *Your Name* / *5cm/s*, suy nghĩ 2h sáng. Không copy hook đầu kịch bản.
+
+```bash
+# Đọc script từ sheet (theo Description) + ghi cột caption
+.venv/bin/python scripts/podcast_caption_write.py --task-id task-010
+
+# Chỉ in caption (không ghi sheet)
+.venv/bin/python scripts/podcast_caption_write.py --task-id task-010 --no-sheet
+
+# Ghi tay
+.venv-sheets/bin/python scripts/sheets_client.py write-caption task-010 "Có những người… chỉ phù hợp để gặp vào mùa hè. #tamsu #fyp"
+```
+
+Lưu artifact (tùy chọn): `tasks/task-####/caption.txt`
 
 ---
 
 ## Quy trình (mỗi chủ đề)
 
 ```
+- [ ] 0. Sheet: chọn script1|2|3 (Description) → caption TikTok (1) → cột caption
 - [ ] 1. Đọc kịch bản / brief tâm sự
 - [ ] 2. Chia cảnh + viết podcast.json (+ motion luân phiên)
 - [ ] 3. Character references (một lần / topic)
 - [ ] 4. Ảnh cảnh (một lần / topic)
 - [ ] 4b. Polish pause: podcast_polish_narration.py --apply
-- [ ] 5–8. Bốn lần voice → MP4: podcast_render_variants.py --hw-encode --polish
-      (hoặc thủ công: TTS --voice → align → timeline --work-dir → render ×4)
-- [ ] 9. Human chọn 1 trong 4 (hoặc mix) trước khi upload
+- [ ] 5–8. Voice variants → MP4: podcast_render_variants.py --hw-encode --polish
+      (4× Gemini; hoặc thủ công TTS → align → timeline → render)
+- [ ] 9. Human chọn 1 trong các variant (hoặc mix) trước khi upload
 ```
 
-### 4 video / chủ đề — Leda ×2 + Sulafat ×2
+### Voice variants — Gemini ×4
 
-**Vì sao:** Gemini TTS mỗi lần gọi có thể khác nhau (nhịp, cảm xúc, độ “tự nhiên”) dù cùng prompt — gen **2 take / voice** để reviewer chọn bản tốt nhất.
+**Vì sao nhiều bản:** Gemini TTS mỗi lần gọi có thể khác nhau (nhịp, cảm xúc, độ “tự nhiên”) dù cùng prompt — gen **2 take / voice** để reviewer chọn bản tốt nhất.
 
-| Variant ID | Voice | Output (folder chung) |
-|------------|-------|------------------------|
-| `leda-1` | Leda | `output/task-010-leda-1.mp4` |
-| `leda-2` | Leda | `output/task-010-leda-2.mp4` |
-| `sulafat-1` | Sulafat | `output/task-010-sulafat-1.mp4` |
-| `sulafat-2` | Sulafat | `output/task-010-sulafat-2.mp4` |
+| Variant ID | Provider | Voice | Output (folder chung) |
+|------------|----------|-------|------------------------|
+| `leda-1` | Gemini | Leda | `output/task-010-leda-1.mp4` |
+| `leda-2` | Gemini | Leda | `output/task-010-leda-2.mp4` |
+| `sulafat-1` | Gemini | Sulafat | `output/task-010-sulafat-1.mp4` |
+| `sulafat-2` | Gemini | Sulafat | `output/task-010-sulafat-2.mp4` |
 
 Prefix **`task-####-`** lấy từ (theo thứ tự): `--task-id`, field `task_id` trong `podcast.json`, hoặc auto quét `tasks/task-*/spec.md|result.json` khớp `projects/<slug>/`.
 
 **Một lần / topic:** ảnh (`characters/`, `scenes/`), `podcast.json` text, polish, motion, sub.  
-**Bốn lần / topic:** TTS + align + timeline + render (chỉ khác `gemini_tts.voice` / `--voice`).
+**Mỗi variant:** TTS + align + timeline + render (`gemini_tts.voice` theo variant).  
+**Rate limit TTS:** mặc định nghỉ **15s** trước mỗi variant thứ 2+ (`--tts-delay 15`; `0` = tắt).
+
+> **ElevenLabs (tạm ẩn):** không nằm trong `podcast_voice_variants.default.json`. Script vẫn có (`podcast_tts_synthesize.py --provider elevenlabs`, `elevenlabs_tts_synthesize.py`). Bật lại: thêm variant từ [podcast_voice_variants.with_elevenlabs.json](podcast_voice_variants.with_elevenlabs.json) vào default, hoặc `--variants-file` / `--variant elevenlabs-1`. Chi tiết key/proxy: xem `.env.example` và mục cũ trong git history skill.
 
 ```bash
 # Sau khi có podcast.json + (tuỳ chọn) đã polish
@@ -148,9 +176,9 @@ Prefix **`task-####-`** lấy từ (theo thứ tự): `--task-id`, field `task_i
   --variant leda-1 --skip-images --hw-encode
 ```
 
-Cấu hình variant: [podcast_voice_variants.default.json](podcast_voice_variants.default.json).
+Cấu hình variant: [podcast_voice_variants.default.json](podcast_voice_variants.default.json) (4 Gemini). ElevenLabs (khi bật): [podcast_voice_variants.with_elevenlabs.json](podcast_voice_variants.with_elevenlabs.json).
 
-**Sheet `Task_Result`:** ghi đủ 4 đường dẫn MP4 (hoặc variant được chọn sau review).
+**Sheet `Task_Result`:** ghi đủ đường dẫn MP4 các variant (hoặc variant được chọn sau review).
 
 ---
 
@@ -158,7 +186,7 @@ Cấu hình variant: [podcast_voice_variants.default.json](podcast_voice_variant
 
 ### Bước 1 — Đọc kịch bản hoặc yêu cầu
 
-- **Task sheet:** áp dụng mục **Task Google Sheet — chọn kịch bản** ở trên trước khi chia cảnh / `podcast.json`.
+- **Task sheet:** áp dụng mục **Task Google Sheet — chọn kịch bản** + **Caption TikTok** ở trên trước khi chia cảnh / `podcast.json`.
 - Chủ đề tâm sự, độ dài (~3–15 phút), tone (ấm, trầm, vui…).
 - **Format cố định**: dọc **9:16**, 1080×1920.
 - Phong cách hoạt hình user yêu cầu → ghi vào `visual_style`.
@@ -485,6 +513,7 @@ Tắt sub: `"enabled": false`. Sub tĩnh: `"subtitle_mode": "static"`.
 | Ảnh Gemini (Vertex) | `scripts/vertex_gemini_image_generate.py` |
 | Ảnh batch podcast | `scripts/podcast_generate_images.py` |
 | Polish pause | `scripts/podcast_polish_narration.py` |
+| Caption TikTok (1) | `scripts/podcast_caption_write.py` |
 | **4 voice variants** | `scripts/podcast_render_variants.py` |
 | TTS (một variant) | `scripts/podcast_tts_synthesize.py` (`--voice`) |
 | TTS low-level | `scripts/gemini_tts_synthesize.py` |

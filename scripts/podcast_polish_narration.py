@@ -40,10 +40,11 @@ def build_polish_prompt(scenes: list[tuple[str, str]], title: str) -> str:
     body = json.dumps(payload, ensure_ascii=False, indent=2)
     return f"""Bạn là editor lời thoại podcast tâm sự tiếng Việt cho Gemini TTS.
 
-Chỉnh field "text" của TỪNG scene để khi đọc bằng AI voice nghe tự nhiên hơn, bớt đều đều:
-- Thêm pause: dấu … hoặc ... ở chỗ ngập ngừng, suy nghĩ, hồi tưởng (có thể vài chỗ mỗi scene).
-- Dùng xuống dòng \\n giữa các cụm ngắn để tạo nhịp thở (không cần sau mọi câu).
-- Câu ngắn, văn nói; tránh văn viết sách giáo khoa.
+Chỉnh field "text" của TỪNG scene để giọng AI đọc PHẲNG, trầm, bớt nhấn nhá (understated):
+- BỎ BỚT dấu … và ... thừa; mỗi scene tối đa 0–1 chỗ … thật cần (hoặc không dùng).
+- Ưu tiên nối câu bằng dấu phẩy/chấm; tránh cắt quá ngắn từng cụm một dòng.
+- Tối đa 1–2 xuống dòng \\n mỗi scene (nhịp thở nhẹ), không sau mọi cụm từ.
+- Văn nói đời thường, không kịch, không quảng cáo, không diễn xuất.
 - Giữ nguyên ý và số câu nội dung; không thêm hashtag/emoji.
 - Không đổi id scene; trả đủ scene như input.
 

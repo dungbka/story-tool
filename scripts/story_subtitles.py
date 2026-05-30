@@ -30,8 +30,8 @@ DEFAULT_SUBTITLE_CONFIG: dict[str, Any] = {
 
 # Podcast tâm sự 9:16 — burn-in lớn hơn, một câu mỗi lần hiện
 PODCAST_SUBTITLE_DEFAULTS: dict[str, Any] = {
-    "font_file": "assets/fonts/ZenMaruGothic-Regular.ttf",
-    "font_name": "Zen Maru Gothic",
+    "font_file": "assets/fonts/Nunito-Regular.ttf",
+    "font_name": "Nunito",
     "font_size": 54,
     "max_chars_per_line": 28,
     "max_lines": 4,
@@ -53,6 +53,7 @@ _DASH_CLAUSE = re.compile(r"\s*[–—]\s*")
 _SENTENCE_SPLIT = re.compile(r"(?<=[.!?…])(?:\s+|$)")
 
 FONT_FALLBACKS = (
+    "assets/fonts/Nunito-Regular.ttf",
     "assets/fonts/ZenMaruGothic-Regular.ttf",
     "assets/fonts/ZenMaruGothic-Medium.ttf",
     "assets/fonts/TikTokSans-Regular.ttf",
@@ -67,6 +68,8 @@ def font_name_from_path(font_path: Path | None, cfg: dict[str, Any]) -> str:
         return explicit
     if font_path:
         n = font_path.name.lower()
+        if "nunito" in n:
+            return "Nunito"
         if "zenmaru" in n or "zen-maru" in n:
             return "Zen Maru Gothic"
         if "tiktok" in n:

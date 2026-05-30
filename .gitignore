@@ -5,9 +5,19 @@ __pycache__/
 # Local secrets
 .env
 
+# ElevenLabs API keys (fill locally; exhausted keys move to old-keys.txt)
+keys/elevenlabs/keys.txt
+keys/elevenlabs/old-keys.txt
+!keys/elevenlabs/keys.txt.example
+!keys/elevenlabs/old-keys.txt.example
+
 # Python venvs
 .venv/
 .venv-sheets/
+.venv-tiktok/
+
+# TikTok Studio Playwright session (cookies)
+.tiktok-studio-profile/
 
 # Google Sheets credentials (never commit)
 *-sa.json
@@ -16,6 +26,9 @@ __pycache__/
 # Per-task / per-episode working data (local, regenerated)
 tasks/
 projects/
+
+# Dispatcher logs (local)
+logs/
 
 # OS / editor
 .DS_Store
