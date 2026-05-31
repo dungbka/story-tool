@@ -21,6 +21,7 @@ description: >-
 | Artifacts | `tasks/<task_id>/` |
 | Spec workflow | `document/skill_sheet_task_workflow_spec.md` |
 | Video pipeline skill | `.cursor/skills/kids-youtube-story-video/SKILL.md` |
+| Mood image skill | `.cursor/skills/tiktok-mood-image/SKILL.md` |
 | Git branch | `develop` — commit when task work is done (if repo uses git) |
 | Human | Sets `HUMAN_RESPONDED` after `Answer`; sets `REJECTED` + `Rejected_Reason`; sets `DONE` after review |
 
@@ -55,6 +56,7 @@ Share the spreadsheet with the service account email as **Editor** (JSON field `
 | `HUMAN_RESPONDED` | `start` then re-read Q&A; implement or `ask` again |
 | `REJECTED` | `start` only if `Rejected_Reason` is filled; fix; then `complete --fix` |
 | `SCRIPT_REVIEW_WAITING` | **STOP** — human reviews script1–3 on sheet |
+| `IMAGE_REVIEW_WATTING` | **STOP** — human picks 1 of 4 mood images (`tiktok-mood-image` skill) |
 | `REVIEW_SCRIPT_DONE` | `start` → video/podcast pipeline (scripts approved; read Description for script choice) |
 | `AI_DONE` | **STOP** — human reviews |
 | `AI_FIXED` | **STOP** — human re-reviews after rejection fix |
@@ -75,6 +77,7 @@ Allowed AI terminal statuses: `AI_DONE` (`complete`) or `AI_FIXED` (`complete --
 | *task TODO và REJECTED* | `fetch TODO,REJECTED --brief` |
 | *task sẵn sàng làm video* | `fetch REVIEW_SCRIPT_DONE --brief` |
 | *dispatcher queue* | `fetch TODO,HUMAN_RESPONDED,REVIEW_SCRIPT_DONE --brief` |
+| *task chờ duyệt ảnh mood* | `fetch IMAGE_REVIEW_WATTING --brief` |
 | *làm task-1001* (có ID) | `get task-1001` — **không** cần fetch |
 
 ```bash

@@ -46,6 +46,7 @@ PRODUCTION_STATUSES = frozenset(
         "SCRIPT_REVIEW_WAITING",
         "WRITE_SCRIPT_TODO",
         "REVIEW_SCRIPT_DONE",
+        "IMAGE_REVIEW_WATTING",
     }
 )
 

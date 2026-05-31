@@ -23,6 +23,8 @@ Rejection path: `AI_DONE` (or review) â†’ human `REJECTED` + `Rejected_Reason` â
 
 Optional: `AI_PENDING`, `REVIEWING` (human-driven).
 
+Content pipeline (production): `SCRIPT_REVIEW_WAITING`, `REVIEW_SCRIPT_DONE`, `IMAGE_REVIEW_WATTING`.
+
 ## State diagram
 
 ```mermaid
