@@ -32,17 +32,18 @@ DEFAULT_SUBTITLE_CONFIG: dict[str, Any] = {
 PODCAST_SUBTITLE_DEFAULTS: dict[str, Any] = {
     "font_file": "assets/fonts/Nunito-Regular.ttf",
     "font_name": "Nunito",
-    "font_size": 54,
-    "max_chars_per_line": 28,
+    "font_size": 60,
+    "font_bold": True,
+    "max_chars_per_line": 24,
     "max_lines": 4,
     "one_sentence_per_cue": True,
     "subtitle_mode": "karaoke_soft",
-    "color": "#FFFFFF",
-    "primary_alpha": "40",
-    "highlight_color": "#FFF8E7",
-    "outline_color": "#333333",
-    "outline_width": 1,
-    "fade_in_cs": 120,
+    "color": "#B8B8B8",
+    "primary_alpha": "00",
+    "highlight_color": "#FFFFFF",
+    "outline_color": "#000000",
+    "outline_width": 2,
+    "fade_in_cs": 240,
     "fade_out_cs": 120,
     "min_kf_cs": 10,
     "min_word_ms": 80,
@@ -51,6 +52,11 @@ PODCAST_SUBTITLE_DEFAULTS: dict[str, Any] = {
 _STRAY_BACKSLASH = re.compile(r"\\+")
 _DASH_CLAUSE = re.compile(r"\s*[–—]\s*")
 _SENTENCE_SPLIT = re.compile(r"(?<=[.!?…])(?:\s+|$)")
+
+FONT_FALLBACKS_BOLD = (
+    "assets/fonts/Nunito-Bold.ttf",
+    "assets/fonts/Nunito-Regular.ttf",
+)
 
 FONT_FALLBACKS = (
     "assets/fonts/Nunito-Regular.ttf",
@@ -78,7 +84,7 @@ def font_name_from_path(font_path: Path | None, cfg: dict[str, Any]) -> str:
             return "Inter"
         if "noto" in n:
             return "Noto Sans"
-    return "Zen Maru Gothic"
+    return "Nunito"
 
 
 def subtitle_mode(cfg: dict[str, Any]) -> str:
@@ -210,15 +216,20 @@ def _karaoke_fad_tag(cfg: dict[str, Any]) -> str:
 
 
 def _resolve_karaoke_colours(cfg: dict[str, Any]) -> tuple[str, str, str]:
+    """Map podcast config to ASS karaoke colours.
+
+    ASS \\kf: PrimaryColour = already read; SecondaryColour = not yet read.
+    Config: ``color`` (+ ``primary_alpha``) = unread; ``highlight_color`` = read.
+    """
     primary_alpha = str(cfg.get("primary_alpha") or "40").strip()
     if len(primary_alpha) == 2:
         alpha = primary_alpha.upper()
     else:
         alpha = "40"
-    primary = _hex_to_ass_bgr(str(cfg.get("color", "#FFFFFF")), alpha=alpha)
-    secondary = _hex_to_ass_bgr(str(cfg.get("highlight_color", "#FFF8E7")))
+    unread = _hex_to_ass_bgr(str(cfg.get("color", "#FFFFFF")), alpha=alpha)
+    read = _hex_to_ass_bgr(str(cfg.get("highlight_color", "#FFF8E7")))
     outline_col = _hex_to_ass_bgr(str(cfg.get("outline_color", "#333333")), alpha="00")
-    return primary, secondary, outline_col
+    return read, unread, outline_col
 
 
 def _word_durations_cs(
@@ -252,20 +263,66 @@ def _word_durations_cs(
     return [max(min_kf_cs, int(round(ms / 10))) for ms in durs_ms]
 
 
-def build_karaoke_dialogue_text(
-    sentence: str,
+def _token_start_ms_list(
+    tokens: list[str],
     words: list[dict[str, Any]] | None,
-    *,
     cue_duration_ms: int,
+) -> list[int]:
+    """Per-token cue-local start_ms (when the word should turn highlight colour)."""
+    if words and len(words) >= len(tokens):
+        return [max(int(words[i].get("start_ms", 0)), 0) for i in range(len(tokens))]
+    schedule = proportional_cue_words(tokens, cue_duration_ms)
+    return [int(w["start_ms"]) for w in schedule]
+
+
+def _karaoke_outline_bord(cfg: dict[str, Any]) -> int:
+    return max(int(cfg.get("outline_width", 2)), 0)
+
+
+def _karaoke_outline_colour(cfg: dict[str, Any]) -> str:
+    return _hex_to_ass_bgr(str(cfg.get("outline_color", "#000000")), alpha="00")
+
+
+def _karaoke_hidden_tag(cfg: dict[str, Any]) -> str:
+    """Unread token: invisible fill and no border (style outline would ghost otherwise)."""
+    hidden = _hex_to_ass_bgr(str(cfg.get("color", "#FFFFFF")), alpha="FF")
+    return f"{{\\1c{hidden}\\1a&HFF&\\3a&HFF&\\4a&HFF&\\bord0\\shad0}}"
+
+
+def _karaoke_read_word_tag(
+    read: str, cfg: dict[str, Any], *, fade_in_cs: int, is_new_word: bool
+) -> str:
+    """Highlighted token; fade-in only on the word that just appeared (outline fades with fill)."""
+    bord = _karaoke_outline_bord(cfg)
+    oc = _karaoke_outline_colour(cfg)
+    if is_new_word and fade_in_cs > 0:
+        fade_ms = fade_in_cs * 10
+        if bord > 0:
+            return (
+                f"{{\\1c{read}\\3c{oc}\\1a&HFF&\\3a&HFF&\\bord0\\shad0"
+                f"\\t(0,{fade_ms},\\1a&H00&\\3a&H00&\\bord{bord})}}"
+            )
+        return f"{{\\1c{read}\\1a&HFF&\\t(0,{fade_ms},\\1a&H00&)}}"
+    if bord > 0:
+        return f"{{\\1c{read}\\3c{oc}\\bord{bord}}}"
+    return f"{{\\1c{read}}}"
+
+
+def _format_fixed_layout_karaoke_body(
+    tokens: list[str],
+    *,
+    white_count: int,
     cfg: dict[str, Any],
     max_chars: int,
     max_lines: int,
 ) -> str:
-    tokens = tokenize_display_words(sentence)
+    """Full sentence layout always; first ``white_count`` tokens white, rest transparent."""
     if not tokens:
         return ""
 
-    durations_cs = _word_durations_cs(tokens, words, cue_duration_ms, cfg)
+    read = _hex_to_ass_bgr(str(cfg.get("highlight_color", "#FFFFFF")))
+    hidden_tag = _karaoke_hidden_tag(cfg)
+    fade_in_cs = max(int(cfg.get("fade_in_cs", 0)), 0)
     plain = " ".join(tokens)
     wrapped = wrap_subtitle_text(plain, max_chars, max_lines=max_lines)
     line_texts = wrapped.split("\n") if wrapped else [plain]
@@ -275,12 +332,90 @@ def build_karaoke_dialogue_text(
     for line in line_texts:
         line_tokens = line.split()
         parts: list[str] = []
-        for tok in line_tokens:
-            dur = durations_cs[idx] if idx < len(durations_cs) else int(cfg.get("min_kf_cs", 10))
-            parts.append(f"{{\\kf{dur}}}{escape_ass(tok)}")
+        for j, tok in enumerate(line_tokens):
+            suffix = " " if j < len(line_tokens) - 1 else ""
+            if idx < white_count:
+                tag = _karaoke_read_word_tag(
+                    read,
+                    cfg,
+                    fade_in_cs=fade_in_cs,
+                    is_new_word=(idx == white_count - 1),
+                )
+                parts.append(f"{tag}{escape_ass(tok + suffix)}")
+            else:
+                parts.append(f"{hidden_tag}{escape_ass(tok + suffix)}")
             idx += 1
-        lines_out.append(" ".join(parts))
+        lines_out.append("".join(parts))
     return "\\N".join(lines_out)
+
+
+def build_karaoke_cumulative_segments(
+    sentence: str,
+    words: list[dict[str, Any]] | None,
+    *,
+    cue_duration_ms: int,
+    cfg: dict[str, Any],
+    max_chars: int,
+    max_lines: int,
+) -> list[tuple[int, int, str]]:
+    """Fixed-layout karaoke: cả câu giữ chỗ; chưa đọc = trong suốt, đọc tới = trắng.
+
+    Uses inline ``\\1c`` / ``\\1a`` (ffmpeg ``\\k``/``\\kf`` burn-in is unreliable).
+    """
+    tokens = tokenize_display_words(sentence)
+    if not tokens:
+        return []
+
+    cue_duration_ms = max(int(cue_duration_ms), 1)
+    starts = _token_start_ms_list(tokens, words, cue_duration_ms)
+    segments: list[tuple[int, int, str]] = []
+
+    for white_count in range(len(tokens) + 1):
+        if white_count == 0:
+            seg_start = 0
+            seg_end = starts[0]
+            if seg_end <= 0:
+                continue
+        else:
+            seg_start = starts[white_count - 1]
+            seg_end = (
+                cue_duration_ms if white_count == len(tokens) else starts[white_count]
+            )
+        seg_start = max(int(seg_start), 0)
+        seg_end = max(int(seg_end), seg_start + 1)
+        if seg_start >= seg_end:
+            continue
+        body = _format_fixed_layout_karaoke_body(
+            tokens,
+            white_count=white_count,
+            cfg=cfg,
+            max_chars=max_chars,
+            max_lines=max_lines,
+        )
+        if body:
+            segments.append((seg_start, seg_end, body))
+    return segments
+
+
+def build_karaoke_dialogue_text(
+    sentence: str,
+    words: list[dict[str, Any]] | None,
+    *,
+    cue_duration_ms: int,
+    cfg: dict[str, Any],
+    max_chars: int,
+    max_lines: int,
+) -> str:
+    """Single dialogue line (last cumulative segment). Prefer ``build_karaoke_cumulative_segments``."""
+    segs = build_karaoke_cumulative_segments(
+        sentence,
+        words,
+        cue_duration_ms=cue_duration_ms,
+        cfg=cfg,
+        max_chars=max_chars,
+        max_lines=max_lines,
+    )
+    return segs[-1][2] if segs else ""
 
 
 def merge_subtitle_config(
@@ -487,13 +622,36 @@ def wrap_subtitle_text(text: str, max_chars: int, *, max_lines: int = 0) -> str:
     return "\n".join(lines)
 
 
+def _bold_font_path(rel: str) -> str | None:
+    for old, new in (
+        ("Regular", "Bold"),
+        ("-regular", "-bold"),
+        ("regular", "bold"),
+    ):
+        if old in rel:
+            return rel.replace(old, new, 1)
+    return None
+
+
+def ass_bold_flag(cfg: dict[str, Any]) -> int:
+    """ASS Style Bold: 0 = normal, -1 = bold."""
+    return -1 if cfg.get("font_bold") else 0
+
+
 def resolve_font_file(project_dir: Path, cfg: dict[str, Any]) -> Path | None:
     candidates: list[Path] = []
     custom = (cfg.get("font_file") or "").strip()
+    bold = bool(cfg.get("font_bold", False))
     if custom:
+        if bold:
+            bold_rel = _bold_font_path(custom)
+            if bold_rel:
+                candidates.append(project_dir / bold_rel)
+                candidates.append(ROOT / bold_rel)
         candidates.append(project_dir / custom)
         candidates.append(ROOT / custom)
-    for rel in FONT_FALLBACKS:
+    fallbacks = FONT_FALLBACKS_BOLD if bold else FONT_FALLBACKS
+    for rel in fallbacks:
         candidates.append(ROOT / rel)
     for path in candidates:
         if path.is_file():
@@ -532,6 +690,7 @@ def _ass_header(
     outline_col: str,
     back: str,
     font_name: str,
+    bold: int = 0,
 ) -> str:
     return (
         "[Script Info]\n"
@@ -546,7 +705,7 @@ def _ass_header(
         "ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, "
         "Alignment, MarginL, MarginR, MarginV, Encoding\n"
         f"Style: Podcast,{font_name},{font_size},{primary},{secondary},"
-        f"{outline_col},{back},0,0,0,0,100,100,0,0,1,{outline},{shadow},"
+        f"{outline_col},{back},{bold},0,0,0,100,100,0,0,1,{outline},{shadow},"
         f"{align},{margin_h},{margin_h},{margin_v},1\n\n"
         "[Events]\n"
         "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, "
@@ -573,6 +732,8 @@ def build_scene_ass(
     karaoke = is_karaoke_mode(cfg)
     if karaoke:
         primary, secondary, outline_col = _resolve_karaoke_colours(cfg)
+        outline = 0
+        shadow = 0
     else:
         primary = _hex_to_ass_bgr(str(cfg.get("color", "#FFFFFF")))
         secondary = primary
@@ -654,6 +815,9 @@ def build_scene_ass_cues(
     karaoke = is_karaoke_mode(cfg)
     if karaoke:
         primary, secondary, outline_col = _resolve_karaoke_colours(cfg)
+        # Outline per visible token only — global outline draws black ghosts on hidden text.
+        outline = 0
+        shadow = 0
     else:
         primary = primary or _hex_to_ass_bgr(str(cfg.get("color", "#FFFFFF")))
         secondary = secondary or primary
@@ -685,6 +849,7 @@ def build_scene_ass_cues(
         outline_col=outline_col,
         back=back,
         font_name=font_name,
+        bold=ass_bold_flag(cfg),
     )
 
     events: list[str] = []
@@ -701,8 +866,10 @@ def build_scene_ass_cues(
         if not line:
             continue
         cue_ms = max(int(round((end_s - start_s) * 1000)), 1)
+        t0_base = max(start_s, 0.0)
+        t1_cue = max(end_s, t0_base + 0.08)
         if karaoke:
-            body = build_karaoke_dialogue_text(
+            segments = build_karaoke_cumulative_segments(
                 line,
                 words if isinstance(words, list) else None,
                 cue_duration_ms=cue_ms,
@@ -710,14 +877,20 @@ def build_scene_ass_cues(
                 max_chars=max_chars,
                 max_lines=max_lines,
             )
+            for rel_start, rel_end, body in segments:
+                t0 = t0_base + rel_start / 1000.0
+                t1 = t0_base + rel_end / 1000.0
+                t1 = min(max(t1, t0 + 0.04), t1_cue)
+                events.append(
+                    f"Dialogue: 0,{_format_ass_time(t0)},{_format_ass_time(t1)},"
+                    f"Podcast,,0,0,0,,{body}\n"
+                )
         else:
             body = escape_ass(wrap_subtitle_text(line, max_chars, max_lines=max_lines))
-        t0 = max(start_s, 0.0)
-        t1 = max(end_s, t0 + 0.08)
-        events.append(
-            f"Dialogue: 0,{_format_ass_time(t0)},{_format_ass_time(t1)},"
-            f"Podcast,,0,0,0,,{fad_tag}{body}\n"
-        )
+            events.append(
+                f"Dialogue: 0,{_format_ass_time(t0_base)},{_format_ass_time(t1_cue)},"
+                f"Podcast,,0,0,0,,{fad_tag}{body}\n"
+            )
     return header + "".join(events)
 
 

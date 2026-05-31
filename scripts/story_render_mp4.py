@@ -206,7 +206,7 @@ def render_scene(
     ]
     if not has_motion:
         # Static still: loop single frame for full duration.
-        video_input[3:3] = ["-loop", "1"]
+        video_input[2:2] = ["-loop", "1"]
     run(video_input)
     return segment
 

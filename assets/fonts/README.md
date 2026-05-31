@@ -1,6 +1,6 @@
 # Fonts for podcast subtitles
 
-Pipeline podcast burn-in dùng **Nunito** (mặc định cỡ **54** trên 1080×1920). Zen Maru Gothic vẫn có trong repo làm fallback.
+Pipeline podcast burn-in dùng **Nunito** (mặc định cỡ **60**, **bold** trên 1080×1920). Zen Maru Gothic vẫn có trong repo làm fallback.
 
 ## Nunito (mặc định podcast)
 
@@ -10,9 +10,12 @@ File: `Nunito-Regular.ttf` (Google Fonts variable build, OFL).
 "subtitles": {
   "font_file": "assets/fonts/Nunito-Regular.ttf",
   "font_name": "Nunito",
-  "font_size": 54
+  "font_size": 60,
+  "font_bold": true
 }
 ```
+
+Tuỳ chọn đậm hơn (file TTF thật): tải `Nunito-Bold.ttf` cùng thư mục — pipeline ưu tiên khi `font_bold: true`.
 
 ## Zen Maru Gothic
 
@@ -30,7 +33,8 @@ File: `Nunito-Regular.ttf` (Google Fonts variable build, OFL).
 "subtitles": {
   "font_file": "assets/fonts/ZenMaruGothic-Regular.ttf",
   "font_name": "Zen Maru Gothic",
-  "font_size": 54
+  "font_size": 60,
+  "font_bold": true
 }
 ```
 
