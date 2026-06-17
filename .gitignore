@@ -32,3 +32,7 @@ logs/
 
 # OS / editor
 .DS_Store
+
+# TikTok mood references (local images)
+assets/tiktok-mood-refs/
+
